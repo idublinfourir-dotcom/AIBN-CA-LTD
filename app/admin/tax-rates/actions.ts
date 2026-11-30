@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { query } from "../../lib/db";
 import { requireAdmin } from "../../lib/supabase/guards";
 import { TAX_YEARS, yearRatesToJson } from "../../lib/tax-data";
-import type { YearRates } from "../../lib/ireland-income-tax";
+import { RATES_BY_YEAR, type YearRates } from "../../lib/ireland-income-tax";
 
 export interface ActionState {
   status: "idle" | "saved" | "error";
@@ -49,7 +49,7 @@ const PENSION_BAND_FIELDS = [
 
 function parseYearForm(formData: FormData): { year: number; rates: YearRates } {
   const year = num(formData.get("year"));
-  if (!(TAX_YEARS as readonly number[]).includes(year))
+  if (!TAX_YEARS.includes(year))
     throw new Invalid("Unknown tax year.");
 
   const uscBand1UpTo = euro(formData, "usc_band1_up_to", "USC band 1 upper bound");
@@ -60,6 +60,8 @@ function parseYearForm(formData: FormData): { year: number; rates: YearRates } {
 
   const rates: YearRates = {
     year,
+    // Statutory, not editable: always the code's value (tax-rates-parse.ts does the same on read).
+    autoEnrolment: RATES_BY_YEAR[year].autoEnrolment,
     incomeTax: {
       standardRate: pctFrac(formData, "it_standard_rate", "Standard income tax rate"),
       higherRate: pctFrac(formData, "it_higher_rate", "Higher income tax rate"),
@@ -76,6 +78,7 @@ function parseYearForm(formData: FormData): { year: number; rates: YearRates } {
       credits: {
         personalSingle: euro(formData, "credit_personal_single", "Personal credit (single)"),
         personalMarried: euro(formData, "credit_personal_married", "Personal credit (married)"),
+        personalWidowed: euro(formData, "credit_personal_widowed", "Personal credit (widowed, no children)"),
         employeePaye: euro(formData, "credit_employee_paye", "Employee PAYE credit"),
         earnedIncome: euro(formData, "credit_earned_income", "Earned income credit"),
         employmentCombinedCap: euro(
@@ -86,8 +89,19 @@ function parseYearForm(formData: FormData): { year: number; rates: YearRates } {
         spccc: euro(formData, "credit_spccc", "Single person child carer credit"),
         ageSingle: euro(formData, "credit_age_single", "Age credit (single)"),
         ageMarried: euro(formData, "credit_age_married", "Age credit (married)"),
+        homeCarer: euro(formData, "credit_home_carer", "Home carer credit"),
       },
       ageCreditThreshold: euro(formData, "age_credit_threshold", "Age credit threshold"),
+      homeCarerIncomeThreshold: euro(
+        formData,
+        "home_carer_threshold",
+        "Home carer income threshold",
+      ),
+      rentCredit: {
+        rate: pctFrac(formData, "rent_credit_rate", "Rent credit rate"),
+        maxSingle: euro(formData, "rent_credit_max_single", "Rent credit maximum (one person)"),
+        maxJoint: euro(formData, "rent_credit_max_joint", "Rent credit maximum (couple)"),
+      },
     },
     usc: {
       exemptionThreshold: euro(formData, "usc_exemption_threshold", "USC exemption threshold"),

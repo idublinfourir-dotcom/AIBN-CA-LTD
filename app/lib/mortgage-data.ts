@@ -33,6 +33,7 @@ interface ProductRow {
   revert_rate_percent: string | null;
   cashback_percent: string | null;
   cashback_flat: string | null;
+  min_loan: string | null;
   details: string | null;
   audience: ProductType[];
 }
@@ -54,7 +55,7 @@ export async function getMortgageData(): Promise<MortgageData> {
       query<ProductRow>(
         `select id, lender, name, rate_type, rate_percent, aprc_percent,
                 max_ltv, green, cashback, revert_rate_percent,
-                cashback_percent, cashback_flat, details, audience
+                cashback_percent, cashback_flat, min_loan, details, audience
            from mortgage_products
           where active
           order by rate_percent asc, lender asc`,
@@ -87,6 +88,7 @@ export async function getMortgageData(): Promise<MortgageData> {
       cashbackPercent:
         r.cashback_percent == null ? undefined : Number(r.cashback_percent),
       cashbackFlat: r.cashback_flat == null ? undefined : Number(r.cashback_flat),
+      minLoan: r.min_loan == null ? undefined : Number(r.min_loan),
       details: r.details ?? undefined,
       audience: r.audience,
     }));

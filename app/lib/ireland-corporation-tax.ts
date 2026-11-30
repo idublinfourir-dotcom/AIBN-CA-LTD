@@ -1,7 +1,7 @@
 /* ──────────────────────────────────────────────────────────────────────────
    Ireland Corporation Tax calculator: trading (12.5%) and passive (25%).
 
-   PURE FUNCTIONS ONLY, no React, no I/O, so every figure is unit-testable.
+   PURE FUNCTIONS ONLY (no React, no I/O) so every figure is unit-testable.
    The editable rates live in CT_CONFIG_DEFAULT below: the SINGLE code source
    of truth: it is BOTH the fallback used when no DB row exists AND the default
    argument of computeCorporationTax. When an admin saves rates, the loader
@@ -15,24 +15,26 @@
    - 12.5% / 25% basis of charge:
        revenue.ie/en/companies-and-charities/corporation-tax-for-companies/corporation-tax/basis-of-charge.aspx
    - 15% Pillar Two (large groups only):
-       revenue.ie/en/companies-and-charities/corporation-tax-for-companies/pillar-two
+       revenue.ie/en/companies-and-charities/pillar-two/what-is/index.aspx
 
-   Figures are ESTIMATES for guidance only, not tax advice. Confirm with a
+   Figures are ESTIMATES for guidance only: not tax advice. Confirm with a
    qualified adviser or revenue.ie before acting on any number.
 
    ── NOT MODELLED (deliberate TODO hooks: do NOT build in Phase 1) ──
    These each change the final liability and must be added as explicit,
    sourced steps, not silently folded into the headline rates:
-   - TODO: R&D tax credit (35%, now a standalone calculator, ireland-rd-tax-credit.ts)
+   - TODO: R&D tax credit (35%: now a standalone calculator, ireland-rd-tax-credit.ts)
    - TODO: Knowledge Development Box (10% effective rate since 1 Oct 2023)
    - TODO: close company surcharge on undistributed investment/professional income
-   - TODO: Section 486C start-up relief (first-3-years relief capped by employer PRSI)
+   - TODO: Section 486C start-up relief (first five years of trading; full relief
+           where CT is €40,000 or less, marginal to €60,000; capped by PRSI paid;
+           extended to 31 Dec 2030 by Budget 2027, DoF Tax Policy Changes 4.4)
    - TODO: chargeable gains (effective 33%; no annual exemption for companies;
            participation exemption on qualifying share disposals, development-land CGT)
    ────────────────────────────────────────────────────────────────────────── */
 
 /** When the rates below were last checked against Revenue. */
-export const CT_LAST_REVIEWED = "July 2026";
+export const CT_LAST_REVIEWED = "November 2026";
 export const CT_SOURCE_URL =
   "https://www.revenue.ie/en/companies-and-charities/corporation-tax-for-companies/corporation-tax/basis-of-charge.aspx";
 

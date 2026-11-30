@@ -19,8 +19,8 @@ const NOTES: Record<Mode, { title: string; body: string }[]> = {
       body: "Plant & machinery: 12.5% a year over 8 years. Industrial buildings: 4% over 25 years. Energy-efficient equipment on the SEAI Triple-E register: 100% in year one (accelerated), extended to 31 December 2030.",
     },
     {
-      title: "Cars are capped",
-      body: "Car allowances are capped at €24,000 and further restricted by emissions: full relief up to 155 g/km, half relief from 156 to 190 g/km, and none above 190 g/km. The emissions bands change again on 1 January 2027.",
+      title: "Cars follow CO2",
+      body: "A car's allowances are worked out on €24,000 whatever it cost (full relief), on half its cost up to €12,000 (half relief), or nothing, by CO2 emissions. Bought from 1 January 2027: full up to 120 g/km, half from 121 to 140 g/km, none above 140. Bought by 31 December 2026: full up to 140 g/km, half from 141 to 155 g/km, none above 155.",
     },
     {
       title: "The cash value",

@@ -1,12 +1,13 @@
 "use client";
 
 /* Deloitte-Ireland-style Income Tax Calculator (Income Tax + USC + PRSI).
-   Form → "Calculate Tax" → results screen (2026 vs 2025), in the site theme.
+   Form → "Calculate Tax" → results screen (newest tax year vs the year before).
    All maths lives in ../lib/ireland-income-tax. Tax only, no mortgage here. */
 
 import { useEffect, useId, useRef, useState } from "react";
 import {
   compareYears,
+  comparisonYears,
   RATES_BY_YEAR,
   type IncomeTaxInput,
   type IncomeTaxResult,
@@ -14,8 +15,8 @@ import {
   type YearRates,
 } from "../lib/ireland-income-tax";
 
-const CURRENT_YEAR = 2026;
-const PRIOR_YEAR = 2025;
+// The newest year with rates against the year before (2027 v 2026 since Budget 2027).
+const { current: CURRENT_YEAR, prior: PRIOR_YEAR } = comparisonYears();
 
 /* Money in the results table: whole euros (rounded like Deloitte) shown as .00.
    Negatives come out as "-€4,987.00"; deduction rows wrap in parentheses. */
@@ -81,21 +82,26 @@ function YesNoField({
   label,
   value,
   onChange,
+  hint,
 }: {
   label: string;
   value: boolean;
   onChange: (v: boolean) => void;
+  hint?: string;
 }) {
   return (
-    <SegmentedField<"yes" | "no">
-      label={label}
-      value={value ? "yes" : "no"}
-      onChange={(v) => onChange(v === "yes")}
-      options={[
-        { value: "yes", label: "Yes" },
-        { value: "no", label: "No" },
-      ]}
-    />
+    <div>
+      <SegmentedField<"yes" | "no">
+        label={label}
+        value={value ? "yes" : "no"}
+        onChange={(v) => onChange(v === "yes")}
+        options={[
+          { value: "yes", label: "Yes" },
+          { value: "no", label: "No" },
+        ]}
+      />
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    </div>
   );
 }
 
@@ -205,6 +211,8 @@ interface RowDef {
   variant?: RowVariant;
   /** Row only shown when the calculation includes a spouse income. */
   spouseOnly?: boolean;
+  /** Row hidden when it is zero in both years. */
+  hideIfZero?: boolean;
 }
 
 const rateLabel = (rate: number) => `${+(rate * 100).toFixed(2)}%`;
@@ -233,6 +241,12 @@ const buildRows = (rates: YearRates): RowDef[] => [
     variant: "emphasis",
   },
   { label: "PRSI", value: (r) => r.prsi.total + r.spousePrsi.total, deduct: true },
+  {
+    label: "Auto-enrolment pension (MyFutureFund)",
+    value: (r) => r.autoEnrolment,
+    deduct: true,
+    hideIfZero: true,
+  },
   { label: "Annual Net Income", value: (r) => r.netIncome, variant: "net" },
   { label: "Monthly Net Income", value: (r) => r.monthlyNetIncome, variant: "net" },
   { label: "Weekly Net Income", value: (r) => r.weeklyNetIncome, variant: "net" },
@@ -257,7 +271,9 @@ function ResultsTable({
 }) {
   const { current, prior, delta } = comparison;
   const ROWS = buildRows(rates).filter(
-    (row) => !row.spouseOnly || current.spouseIncome > 0,
+    (row) =>
+      (!row.spouseOnly || current.spouseIncome > 0) &&
+      (!row.hideIfZero || row.value(current) > 0 || row.value(prior) > 0),
   );
   const rowBg = (variant: RowVariant | undefined, i: number) => {
     if (variant === "net") return "bg-primary-50 font-semibold";
@@ -335,6 +351,11 @@ const DEFAULTS: IncomeTaxInput = {
   pensionContribution: 0,
   spouseEmploymentIncome: 0,
   spouseSelfEmploymentOrOtherIncome: 0,
+  fullMedicalCard: false,
+  rentPaid: 0,
+  mortgageInterest2022: 0,
+  mortgageInterestThisYear: 0,
+  claimHomeCarerCredit: false,
 };
 
 export function IrelandIncomeTaxCalculator({
@@ -377,13 +398,18 @@ export function IrelandIncomeTaxCalculator({
           </button>
         </div>
         <p className="mt-8 text-center text-xs leading-5 text-muted">
-          Estimate for the Republic of Ireland. PRSI uses the flat rate at the start of each
-          year ({rateLabel(ratesByYear[CURRENT_YEAR].prsi.rate)} for {CURRENT_YEAR},{" "}
+          Estimate for the Republic of Ireland. PRSI rises each 1 October, so each year uses a
+          blended rate: nine months at the old rate and three at the new (
+          {rateLabel(ratesByYear[CURRENT_YEAR].prsi.rate)} for {CURRENT_YEAR},{" "}
           {rateLabel(ratesByYear[PRIOR_YEAR].prsi.rate)} for {PRIOR_YEAR}). Married couples are
-          jointly assessed with the second-income band increase; spouse USC and PRSI are
-          computed on the spouse&apos;s own income (spouse assumed in the same USC age band).
-          Excludes widowed bereavement-year uplift, medical-card USC relief and the 66+
-          state-pension PRSI exemption.
+          jointly assessed with the second-income band increase, or the Home Carer credit where
+          that is worth more; spouse USC and PRSI are computed on the spouse&apos;s own income
+          (spouse assumed to be in your age band for both). The rent credit assumes your tenancy
+          qualifies. Excludes the widowed bereavement-year credit. No
+          PRSI is charged from age 66, which assumes you get the State Pension (Contributory); if
+          you defer it, PRSI continues until 70. If you are aged 23 to 59, earn €20,000 or more
+          from employment and enter no pension contribution, take-home pay assumes you are
+          auto-enrolled in MyFutureFund from 2026: 1.5% of pay up to €80,000, with no tax relief.
         </p>
       </div>
     );
@@ -424,6 +450,12 @@ export function IrelandIncomeTaxCalculator({
           value={form.age}
           onChange={(v) => set("age", v)}
         />
+        <YesNoField
+          label="Do you hold a full medical card?"
+          value={form.fullMedicalCard ?? false}
+          onChange={(v) => set("fullMedicalCard", v)}
+          hint="Not a GP visit card. With income of €60,000 or less, your USC is 0.5% on the first €12,012 and 2% on the rest, as at age 70. Applies to you only, not your spouse."
+        />
 
         <h3 className="mt-4 font-display text-lg font-medium text-ink">
           Income and allowances
@@ -453,10 +485,34 @@ export function IrelandIncomeTaxCalculator({
               label="Spouse self-employment / other income"
               value={form.spouseSelfEmploymentOrOtherIncome ?? 0}
               onChange={(v) => set("spouseSelfEmploymentOrOtherIncome", v)}
-              hint="Married couples are jointly assessed, and a second income raises the 20% band by up to €35,000."
+              hint={`Married couples are jointly assessed, and a second income raises the 20% band by up to €${ratesByYear[CURRENT_YEAR].incomeTax.srcop.marriedBandIncrease.toLocaleString("en-IE")}.`}
+            />
+            <YesNoField
+              label="Does one of you work in the home caring for a child, someone aged 65 or over, or someone permanently incapacitated?"
+              value={form.claimHomeCarerCredit ?? false}
+              onChange={(v) => set("claimHomeCarerCredit", v)}
             />
           </>
         )}
+
+        <CurrencyField
+          label="Rent paid for your home in the year"
+          value={form.rentPaid ?? 0}
+          onChange={(v) => set("rentPaid", v)}
+          hint="For the Rent Tax Credit. Not available with HAP, RAS, Rent Supplement or an approved housing body, and the tenancy must be registered with the RTB where that is required."
+        />
+
+        <CurrencyField
+          label="Mortgage interest paid in 2022"
+          value={form.mortgageInterest2022 ?? 0}
+          onChange={(v) => set("mortgageInterest2022", v)}
+        />
+        <CurrencyField
+          label={`Mortgage interest paid in ${PRIOR_YEAR}`}
+          value={form.mortgageInterestThisYear ?? 0}
+          onChange={(v) => set("mortgageInterestThisYear", v)}
+          hint="For the Mortgage Interest Tax Credit: credit for 2026 only, at most €625; it ends with 2026. 20% of half the increase in interest over 2022. Your mortgage balance must have been between €80,000 and €500,000 on 31 December 2022, the home your main residence in 2022 and in 2026, and your Local Property Tax up to date. Assumes a full year of interest in both years and one claimant; Revenue prorates part years and splits the credit between joint claimants."
+        />
 
         <CurrencyField
           label="Your pension contribution"

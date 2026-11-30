@@ -211,20 +211,21 @@ Whenever anything else gets hidden rather than deleted, add a row here.
   Data API (no `supabase.from()` or `.rpc()` anywhere; supabase-js is for auth
   only), and the `pg` connection logs in as `postgres`, the owner of every
   table, which needs no grant. Granting those roles would leave enquiries and
-  the rate tables one RLS policy away from the public API. Live state, checked
-  read-only on 2026-10-17: none of the three roles holds any privilege on any
-  of the 13 `public` tables, and the default privileges for tables `postgres`
-  creates give them no select/insert/update/delete. A new table needs only
-  RLS enabled and its `comment on table`, as above.
-  - **Known gap, not yet fixed:** that hardening was applied by hand, not by a
-    migration. `db/schema.sql` has no `revoke`, and it also lacks
-    `grant select on public.profiles to supabase_auth_admin`, which the live
-    DB has and `custom_access_token_hook` needs (without it the hook swallows
-    the error and stamps every user `client`). An environment built from
-    `schema.sql` (new project, preview branch, `supabase db reset`) therefore
-    differs from production: admins see the client header there, though the
-    server guards still read the role from `profiles`. Fix: add the revokes and
-    that grant to `schema.sql`; it is a no-op on production.
+  the rate tables one RLS policy away from the public API. Checked read-only
+  on 2026-10-17: none of the three roles had select/insert/update/delete on
+  any `public` table. A recheck on 2026-11-30 found they still held TRUNCATE,
+  REFERENCES, TRIGGER and MAINTAIN on all 14 tables (TRUNCATE ignores RLS),
+  from the default privileges for tables `postgres` creates. `db/schema.sql`
+  now ends by revoking all table privileges from the three roles and from
+  those defaults. The same revoke for production is in
+  `db/migrations/20261130c_revoke_public_table_grants.sql`, **not applied yet**
+  (owner's call, 30 Nov 2026). A new table needs only RLS enabled and its
+  `comment on table`, as above.
+  - **Codified 2026-11-30:** `db/schema.sql` now carries the revokes and
+    `grant select on public.profiles to supabase_auth_admin`, which
+    `custom_access_token_hook` needs (without it the hook swallows the error
+    and stamps every user `client`). Before that, an environment built from
+    `schema.sql` differed from production.
 - **Secrets** live in `.env.local` locally — `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`,
   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, **`SUPABASE_SERVICE_ROLE_KEY`** (server-only,
   never `NEXT_PUBLIC`), and the `SMTP_*` / `MAIL_*` keys. Same keys set in **Vercel**
@@ -273,6 +274,20 @@ Whenever anything else gets hidden rather than deleted, add a row here.
   - Adding a **new** editable calculator = clone this file set (cheapest
     reference: `ireland-cat.ts` + `cat-data.ts` + `admin/cat-rates/*`, added
     2026-07) — do not invent a new storage shape.
+- **Rates come from the sibling project `aibn-irish-fintax`.** Its pure
+  engines (`app/lib/ireland-*.ts`, `tax-rates-parse.ts`, `cpu-time.ts`) and
+  their tests were copied whole on 30 Nov 2026 and differ only in comments
+  ("Supabase" for "MongoDB"). To resync: diff each file against
+  `git -C ../aibn-irish-fintax show HEAD:app/lib/<file>`, copy, then fix the
+  components `tsc` flags, taking English copy from fintax's
+  `app/lib/messages/*.ts` (this site has no translations). Then check the live
+  rows that override code: `tax_rates`, `mortgage_products`,
+  `mortgage_settings`. Deliberate differences: the R&D calculator opens on the
+  current-law period, not the Finance Bill one.
+- **Mortgage `min_loan`**: High Value rates carry a minimum loan (€250,000, or
+  €300,000 for Avant) and are hidden below it. Editable in
+  `/admin/mortgage-rates`; `db/schema.sql` seeds the November 2026 snapshot,
+  generated from `LENDER_PRODUCTS`.
 
 ### Signup confirmation (sent by this app, not by Supabase)
 

@@ -1,30 +1,45 @@
 "use client";
 
 /* Ireland Capital Allowances calculator: wear & tear / writing-down allowances
-   on plant & machinery (12.5%/8yr), cars (12.5%/8yr, €24k cap + CO2 restriction),
+   on plant & machinery (12.5%/8yr), cars (12.5%/8yr on €24,000, by CO2 and date),
    industrial buildings (4%/25yr) and energy-efficient equipment (100% ACA).
    The user picks the asset class; this component never guesses. The editable
    rates/limits arrive as `config` (admin-editable, DB-backed with a code
-   fallback); the maths + the statutory CO2 groups live in
+   fallback); the maths + the statutory car CO2 rules live in
    ../lib/ireland-capital-allowances. */
 
 import { useMemo, useState } from "react";
 import {
   computeCapitalAllowance,
-  CAR_CO2_GROUPS,
-  CAR_2027_NOTE,
+  CAR_RELIEF,
+  CAR_RULES,
+  CO2_CATEGORIES,
   CA_LAST_REVIEWED,
   CA_SOURCE_URL,
   type AssetKey,
   type CaConfig,
-  type Co2GroupKey,
+  type CarRules,
+  type Co2Category,
 } from "../lib/ireland-capital-allowances";
 import {
   CurrencyField,
   LegendDot,
   ResultDisclaimer,
+  SegmentedField,
   SelectField,
 } from "./calculator-fields";
+
+const CO2_LABELS: Record<Co2Category, string> = {
+  a: "0 to 120 g/km (Category A)",
+  b: "121 to 140 g/km (Category B)",
+  c: "141 to 155 g/km (Category C)",
+  "d-f": "Over 155 g/km (Category D to F)",
+};
+
+const BOUGHT_LABELS: Record<CarRules, string> = {
+  2027: "From 1 January 2027",
+  2026: "By 31 December 2026",
+};
 
 const money = (n: number) =>
   new Intl.NumberFormat("en-IE", {
@@ -86,16 +101,24 @@ function Row({
 export function IrelandCapitalAllowancesCalculator({ config }: { config: CaConfig }) {
   const [assetKey, setAssetKey] = useState<AssetKey>("plant-machinery");
   const [cost, setCost] = useState(0);
-  const [co2Group, setCo2Group] = useState<Co2GroupKey>("group1");
+  const [co2Category, setCo2Category] = useState<Co2Category>("a");
+  const [carRules, setCarRules] = useState<CarRules>(CAR_RULES[0]);
 
   // Resolve from the (possibly edited) config, not the module const.
   const cls = config.classes.find((a) => a.key === assetKey) ?? config.classes[0];
   const isCar = cls.co2Restricted === true;
 
   const r = useMemo(
-    () => computeCapitalAllowance({ assetKey, cost, co2Group }, config),
-    [assetKey, cost, co2Group, config],
+    () => computeCapitalAllowance({ assetKey, cost, co2Category, carRules }, config),
+    [assetKey, cost, co2Category, carRules, config],
   );
+  const relief = CAR_RELIEF[carRules][co2Category];
+  const reliefNote =
+    relief === 1
+      ? `Full relief: allowances on ${eur0(config.motorCapEur)}, whatever the car cost.`
+      : relief === 0.5
+        ? `Half relief: allowances on half the cost, up to ${eur0(config.motorCapEur / 2)}.`
+        : "No wear-and-tear allowances are available for this car.";
 
   const heroLabel = r.firstYearFull ? "First-year allowance" : "Annual allowance";
   const heroValue = r.firstYearFull ? r.firstYearAllowance : r.annualAllowance;
@@ -128,23 +151,26 @@ export function IrelandCapitalAllowancesCalculator({ config }: { config: CaConfi
         </SelectField>
 
         {isCar && (
-          <SelectField
-            label="Car CO₂ emissions"
-            value={co2Group}
-            onChange={(v) => setCo2Group(v as Co2GroupKey)}
-            hint={
-              <>
-                {CAR_CO2_GROUPS.find((g) => g.key === co2Group)?.note}
-                <span className="mt-1 block">{CAR_2027_NOTE}</span>
-              </>
-            }
-          >
-            {CAR_CO2_GROUPS.map((g) => (
-              <option key={g.key} value={g.key}>
-                {g.label}
-              </option>
-            ))}
-          </SelectField>
+          <>
+            <SegmentedField
+              label="When the car is bought"
+              value={String(carRules)}
+              onChange={(v) => setCarRules(Number(v) as CarRules)}
+              options={CAR_RULES.map((y) => ({ value: String(y), label: BOUGHT_LABELS[y] }))}
+            />
+            <SelectField
+              label="Car CO₂ emissions"
+              value={co2Category}
+              onChange={(v) => setCo2Category(v as Co2Category)}
+              hint={reliefNote}
+            >
+              {CO2_CATEGORIES.map((k) => (
+                <option key={k} value={k}>
+                  {CO2_LABELS[k]}
+                </option>
+              ))}
+            </SelectField>
+          </>
         )}
 
         <CurrencyField
@@ -153,7 +179,7 @@ export function IrelandCapitalAllowancesCalculator({ config }: { config: CaConfi
           onChange={setCost}
           hint={
             isCar
-              ? `Full purchase cost. Allowances are capped at ${eur0(config.motorCapEur)} and adjusted for CO₂.`
+              ? "Full purchase cost. The CO₂ band and when you buy decide what the allowances are worked out on."
               : "Capital cost of the qualifying asset."
           }
         />
@@ -204,11 +230,11 @@ export function IrelandCapitalAllowancesCalculator({ config }: { config: CaConfi
                 dotClass="bg-navy-900"
                 label="Allowable cost"
                 sub={
-                  co2Group === "group3"
+                  relief === 0
                     ? "no relief for this CO₂ band"
-                    : `capped at ${eur0(config.motorCapEur)}${
-                        co2Group === "group2" ? " × 50% (CO₂)" : ""
-                      }`
+                    : relief === 1
+                      ? `${eur0(config.motorCapEur)} for this CO₂ band, whatever the cost`
+                      : `capped at ${eur0(config.motorCapEur)} × 50% (CO₂)`
                 }
                 value={money(r.allowableCost)}
               />

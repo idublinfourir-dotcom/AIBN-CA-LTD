@@ -100,6 +100,8 @@ alter table mortgage_products add column if not exists revert_rate_percent numer
 alter table mortgage_products add column if not exists cashback_percent    numeric(5,2) check (cashback_percent > 0 and cashback_percent < 100);
 alter table mortgage_products add column if not exists cashback_flat       numeric(10,2) check (cashback_flat > 0);
 alter table mortgage_products add column if not exists details             text;
+-- Smallest loan a rate is offered on (High Value rates). Null = any loan.
+alter table mortgage_products add column if not exists min_loan            numeric(10,2) check (min_loan > 0);
 
 -- Allow 1-year fixed products (constraint predates the fixed-1 rate type).
 alter table mortgage_products drop constraint if exists mortgage_products_rate_type_check;
@@ -126,58 +128,79 @@ alter table mortgage_settings add column if not exists max_term_owner      int n
 alter table mortgage_settings add column if not exists max_term_investment int not null default 25;
 
 insert into mortgage_settings (id, rates_as_of)
-values (1, 'July 2026')
+values (1, 'November 2026')
 on conflict (id) do nothing;
 
--- Seed the July 2026 snapshot, only when the table is empty (re-runnable).
--- revert = variable rate the fixed product rolls to; cb% = cashback % of loan.
+-- Seed the November 2026 snapshot (LENDER_PRODUCTS in app/lib/ireland-mortgage.ts,
+-- generated, not typed), only when the table is empty (re-runnable). Live rows
+-- since then are edited in /admin/mortgage-rates; see db/migrations/20261130b_*.
+-- Casts: a VALUES column that is null on every row is typed text otherwise.
 insert into mortgage_products
-  (lender, name, rate_type, rate_percent, aprc_percent, max_ltv, green, cashback, revert_rate_percent, cashback_percent, audience)
-select * from (values
-  ('Haven (AIB Group)', '4 Year Fixed',            'fixed-4',    3.20, 3.90, 0.9, true,  null::text,     3.95::numeric, null::numeric, '{first-time,trading-up,switch}'::text[]),
-  ('AIB',               '5 Year Fixed',            'fixed-5',    3.25, 3.86, 0.9, true,  null,           3.75, null, '{first-time,trading-up,switch}'),
-  ('Avant Money',       'Full-term Fixed',         'fixed-full', 3.40, 3.48, 0.9, false, '1% cashback',  null, 1,    '{first-time,trading-up,switch}'),
-  ('Avant Money',       '4 Year Fixed',            'fixed-4',    3.40, 3.70, 0.9, false, '2% cashback',  3.85, 2,    '{first-time,trading-up,switch}'),
-  ('Avant Money',       '3 Year Fixed',            'fixed-3',    3.60, 3.80, 0.9, false, null,           3.85, null, '{first-time,trading-up,switch}'),
-  ('Avant Money',       '7 Year Fixed',            'fixed-7',    3.45, 3.60, 0.8, false, null,           3.85, null, '{first-time,trading-up,switch}'),
-  ('Avant Money',       '10 Year Fixed',           'fixed-10',   3.50, 3.60, 0.8, false, null,           3.85, null, '{first-time,trading-up,switch}'),
-  ('Bank of Ireland',   '2 Year Fixed',            'fixed-2',    3.65, 4.00, 0.9, false, '2% cashback',  4.15, 2,    '{first-time,trading-up,switch}'),
-  ('Bank of Ireland',   '4 Year Fixed',            'fixed-4',    3.45, 3.90, 0.9, false, '2% cashback',  4.15, 2,    '{first-time,trading-up,switch}'),
-  ('Bank of Ireland',   'Standard Variable',       'variable',   4.15, 4.30, 0.9, false, null,           null, null, '{first-time,trading-up,switch}'),
-  ('PTSB',              '3 Year Fixed',            'fixed-3',    3.70, 4.10, 0.9, false, '2% cashback',  4.70, 2,    '{first-time,trading-up,switch}'),
-  ('PTSB',              '5 Year Fixed',            'fixed-5',    3.60, 4.00, 0.9, false, '2% cashback',  4.70, 2,    '{first-time,trading-up,switch}'),
-  ('AIB',               'Standard Variable',       'variable',   3.75, 3.90, 0.9, false, null,           null, null, '{first-time,trading-up,switch}'),
-  ('Haven (AIB Group)', 'Variable',                'variable',   3.95, 4.10, 0.9, false, null,           null, null, '{first-time,trading-up,switch}'),
-  ('ICS Mortgages',     '3 Year Fixed',            'fixed-3',    3.95, 4.20, 0.9, false, null,           4.30, null, '{first-time,trading-up,switch}'),
-  ('ICS Mortgages',     'Buy-to-Let 5 Year Fixed', 'fixed-5',    4.55, 4.80, 0.7, false, null,           5.00, null, '{investment}'),
-  ('Avant Money',       'Buy-to-Let Variable',     'variable',   4.75, 4.90, 0.7, false, null,           null, null, '{investment}'),
-  ('Bank of Ireland',   'Buy-to-Let 2 Year Fixed', 'fixed-2',    4.65, 4.90, 0.7, false, null,           4.95, null, '{investment}')
-) as seed(lender, name, rate_type, rate_percent, aprc_percent, max_ltv, green, cashback, revert_rate_percent, cashback_percent, audience)
+  (lender, name, rate_type, rate_percent, aprc_percent, max_ltv, green, cashback,
+   revert_rate_percent, cashback_percent, cashback_flat, min_loan, details, audience)
+select lender, name, rate_type, rate_percent, aprc_percent, max_ltv, green, cashback::text,
+       revert_rate_percent::numeric, cashback_percent::numeric, cashback_flat::numeric,
+       min_loan::numeric, details::text, audience::text[]
+from (values
+  ('Haven (AIB Group)', '4 Year Fixed', 'fixed-4', 3.2, 3.9, 0.9, true, null, 4.15, null, null, null, 'Green rate for homes rated BER B3 or better. Rolls to Haven''s variable rate (4.15% above 80% loan-to-value).', '{first-time,trading-up,switch}'),
+  ('AIB', '5 Year Fixed', 'fixed-5', 3.4, 3.97, 0.9, true, null, 4.15, null, null, null, 'Green rate for homes rated BER A1 to B3. 3.40% above 80% loan-to-value; 3.30% from 50% to 80%, 3.20% at 50% or less. APRC on a 30-year term.', '{first-time,trading-up,switch}'),
+  ('AIB', '2 Year Fixed', 'fixed-2', 3.35, 4.11, 0.9, true, null, 4.15, null, null, null, 'Green rate for homes rated BER A1 to B3. 3.35% above 80% loan-to-value; 3.25% from 50% to 80%, 3.15% at 50% or less. APRC on a 30-year term.', '{first-time,trading-up,switch}'),
+  ('AIB', '1 Year Fixed', 'fixed-1', 3.5, 4.19, 0.9, false, null, 4.15, null, null, null, '3.50% above 80% loan-to-value; 3.40% from 50% to 80%, 3.30% at 50% or less. Rolls to AIB''s LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.', '{first-time,trading-up,switch}'),
+  ('AIB', '2 Year Fixed', 'fixed-2', 3.55, 4.14, 0.9, false, null, 4.15, null, null, null, '3.55% above 80% loan-to-value; 3.45% from 50% to 80%, 3.35% at 50% or less. Rolls to AIB''s LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.', '{first-time,trading-up,switch}'),
+  ('AIB', '3 Year Fixed', 'fixed-3', 3.7, 4.14, 0.9, false, null, 4.15, null, null, null, '3.70% above 80% loan-to-value; 3.60% from 50% to 80%, 3.50% at 50% or less. Rolls to AIB''s LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.', '{first-time,trading-up,switch}'),
+  ('AIB', '4 Year Fixed', 'fixed-4', 3.75, 4.12, 0.9, false, null, 4.15, null, null, null, '3.75% above 80% loan-to-value; 3.65% from 50% to 80%, 3.55% at 50% or less. Rolls to AIB''s LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.', '{first-time,trading-up,switch}'),
+  ('AIB', '5 Year Fixed', 'fixed-5', 3.85, 4.13, 0.9, false, null, 4.15, null, null, null, '3.85% above 80% loan-to-value; 3.75% from 50% to 80%, 3.65% at 50% or less. Rolls to AIB''s LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.', '{first-time,trading-up,switch}'),
+  ('AIB', '7 Year Fixed', 'fixed-7', 4.05, 4.19, 0.9, false, null, 4.15, null, null, null, '4.05% above 80% loan-to-value; 3.95% from 50% to 80%, 3.85% at 50% or less. Rolls to AIB''s LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.', '{first-time,trading-up,switch}'),
+  ('AIB', '10 Year Fixed', 'fixed-10', 4.2, 4.27, 0.9, false, null, 4.15, null, null, null, '4.20% above 80% loan-to-value; 4.10% from 50% to 80%, 4.00% at 50% or less. Rolls to AIB''s LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.', '{first-time,trading-up,switch}'),
+  ('AIB', '4 Year Fixed (High Value)', 'fixed-4', 3.25, 3.97, 0.9, false, null, 4.15, null, null, 250000, 'Higher Value rate for loans of €250,000 or more. 3.25% above 80% loan-to-value; 3.20% from 50% to 80%, 3.15% at 50% or less. Rolls to AIB''s LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.', '{first-time,trading-up,switch}'),
+  ('Haven (AIB Group)', '1 Year Fixed', 'fixed-1', 3.55, 4.2, 0.9, false, null, 4.15, null, null, null, 'Same rate at every loan-to-value. Rolls to Haven''s variable rate (4.15% above 80% loan-to-value). APRC on a €100,000 loan over 20 years.', '{first-time,trading-up,switch}'),
+  ('Haven (AIB Group)', '2 Year Fixed', 'fixed-2', 3.6, 4.2, 0.9, false, null, 4.15, null, null, null, 'Same rate at every loan-to-value. Rolls to Haven''s variable rate (4.15% above 80% loan-to-value). APRC on a €100,000 loan over 20 years.', '{first-time,trading-up,switch}'),
+  ('Haven (AIB Group)', '3 Year Fixed', 'fixed-3', 3.75, 4.2, 0.9, false, null, 4.15, null, null, null, 'Same rate at every loan-to-value. Rolls to Haven''s variable rate (4.15% above 80% loan-to-value). APRC on a €100,000 loan over 20 years.', '{first-time,trading-up,switch}'),
+  ('Haven (AIB Group)', '5 Year Fixed', 'fixed-5', 3.9, 4.2, 0.9, false, null, 4.15, null, null, null, 'Same rate at every loan-to-value. Rolls to Haven''s variable rate (4.15% above 80% loan-to-value). APRC on a €100,000 loan over 20 years.', '{first-time,trading-up,switch}'),
+  ('Haven (AIB Group)', '7 Year Fixed', 'fixed-7', 4.1, 4.3, 0.9, false, null, 4.15, null, null, null, 'Same rate at every loan-to-value. Rolls to Haven''s variable rate (4.15% above 80% loan-to-value). APRC on a €100,000 loan over 20 years.', '{first-time,trading-up,switch}'),
+  ('Haven (AIB Group)', '10 Year Fixed', 'fixed-10', 4.25, 4.4, 0.9, false, null, 4.15, null, null, null, 'Same rate at every loan-to-value. Rolls to Haven''s variable rate (4.15% above 80% loan-to-value). APRC on a €100,000 loan over 20 years.', '{first-time,trading-up,switch}'),
+  ('Avant Money', '3 Year Fixed', 'fixed-3', 3.7, 3.97, 0.9, false, '2% cashback', 3.95, 2, null, null, '3.70% above 80% loan-to-value; 3.45% at 80% or less. Rolls to a follow-on variable rate of 3.95% (3.75% at 70% loan-to-value or less). 2% cashback on drawdowns in 2026.', '{first-time,trading-up,switch}'),
+  ('Avant Money', '4 Year Fixed', 'fixed-4', 3.7, 3.94, 0.9, false, '2% cashback', 3.95, 2, null, null, '3.70% above 80% loan-to-value; 3.40% at 80% or less. Rolls to a follow-on variable rate of 3.95% (3.75% at 70% loan-to-value or less). 2% cashback on drawdowns in 2026.', '{first-time,trading-up,switch}'),
+  ('Avant Money', '5 Year Fixed', 'fixed-5', 3.7, 3.92, 0.9, false, '2% cashback', 3.95, 2, null, null, '3.70% above 80% loan-to-value; 3.45% at 80% or less. Rolls to a follow-on variable rate of 3.95% (3.75% at 70% loan-to-value or less). 2% cashback on drawdowns in 2026.', '{first-time,trading-up,switch}'),
+  ('Avant Money', '7 Year Fixed', 'fixed-7', 3.95, 4.05, 0.9, false, '2% cashback', 3.95, 2, null, null, '3.95% above 80% loan-to-value; 3.80% at 80% or less. Rolls to a follow-on variable rate of 3.95% (3.75% at 70% loan-to-value or less). 2% cashback on drawdowns in 2026.', '{first-time,trading-up,switch}'),
+  ('Avant Money', '10 Year Fixed', 'fixed-10', 3.95, 4.05, 0.9, false, '2% cashback', 3.95, 2, null, null, '3.95% above 80% loan-to-value; 3.80% at 80% or less. Rolls to a follow-on variable rate of 3.95% (3.75% at 70% loan-to-value or less). 2% cashback on drawdowns in 2026.', '{first-time,trading-up,switch}'),
+  ('Avant Money', '4 Year Fixed (High Value)', 'fixed-4', 3.6, 3.9, 0.9, false, null, 3.95, null, null, 300000, 'High Value Mortgage for loans of €300,000 or more; no cashback. 3.60% above 80% loan-to-value; 3.30% from 60% to 80%, 3.20% at 60% or less. Rolls to a follow-on variable rate of 3.95% (3.75% at 70% loan-to-value or less).', '{first-time,trading-up,switch}'),
+  ('Avant Money', 'Full-term Fixed', 'fixed-full', 3.8, 3.88, 0.9, false, '1% cashback', null, 1, null, null, 'The One Mortgage: fixed for the whole term. 3.80% above 80% loan-to-value; 3.40% at 80% or less (APRC 3.47% over 30 years). 1% cashback on drawdowns in 2026.', '{first-time,trading-up,switch}'),
+  ('Bank of Ireland', '2 Year Fixed', 'fixed-2', 4.1, 4.2, 0.9, false, '2% cashback', 4.15, 2, null, null, 'Priced by the home''s BER: 4.10% is the BER G rate; BER A is 3.80% and BER-exempt homes pay 4.15%. Cashback Plus pays 2% at drawdown and 1% more after 5 years on qualifying fixed rates.', '{first-time,trading-up,switch}'),
+  ('Bank of Ireland', '5 Year Fixed', 'fixed-5', 4.2, 4.3, 0.9, false, '2% cashback', 4.15, 2, null, null, 'Priced by the home''s BER: 4.20% is the BER G rate; BER A is 3.90% and BER-exempt homes pay 4.25%. Cashback Plus pays 2% at drawdown and 1% more after 5 years on qualifying fixed rates.', '{first-time,trading-up,switch}'),
+  ('Bank of Ireland', '1 Year Fixed (High Value)', 'fixed-1', 3.6, 4.2, 0.9, false, null, 4.15, null, null, 250000, 'Priced by the home''s BER: 3.60% is the BER G rate; BER A is 3.30% and BER-exempt homes pay 3.65%. High Value rate for loans of €250,000 or more to buy, build or switch in a home you live in; no cashback. Rolls to the standard variable rate (4.15%) or another fixed rate.', '{first-time,trading-up,switch}'),
+  ('Bank of Ireland', '3 Year Fixed', 'fixed-3', 4.2, 4.3, 0.9, false, '2% cashback', 4.15, 2, null, null, 'Priced by the home''s BER: 4.20% is the BER G rate; BER A is 3.90% and BER-exempt homes pay 4.25%. Cashback Plus pays 2% at drawdown and 1% more after 5 years on qualifying fixed rates.', '{first-time,trading-up,switch}'),
+  ('Bank of Ireland', '4 Year Fixed (High Value)', 'fixed-4', 3.4, 3.9, 0.9, false, null, 4.15, null, null, 250000, 'Priced by the home''s BER: 3.40% is the BER G rate; BER A is 3.10% and BER-exempt homes pay 3.45%. High Value rate for loans of €250,000 or more to buy, build or switch in a home you live in; no cashback. Rolls to the standard variable rate (4.15%) or another fixed rate.', '{first-time,trading-up,switch}'),
+  ('Bank of Ireland', '5 Year Fixed (High Value)', 'fixed-5', 3.7, 4, 0.9, false, null, 4.15, null, null, 250000, 'Priced by the home''s BER: 3.70% is the BER G rate; BER A is 3.40% and BER-exempt homes pay 3.75%. High Value rate for loans of €250,000 or more to buy, build or switch in a home you live in; no cashback. Rolls to the standard variable rate (4.15%) or another fixed rate.', '{first-time,trading-up,switch}'),
+  ('Bank of Ireland', '7 Year Fixed (High Value)', 'fixed-7', 3.75, 4, 0.9, false, null, 4.15, null, null, 250000, 'Priced by the home''s BER: 3.75% is the BER G rate; BER A is 3.45% and BER-exempt homes pay 3.80%. High Value rate for loans of €250,000 or more to buy, build or switch in a home you live in; no cashback. Rolls to the standard variable rate (4.15%) or another fixed rate.', '{first-time,trading-up,switch}'),
+  ('Bank of Ireland', '10 Year Fixed', 'fixed-10', 4.5, 4.6, 0.9, false, '2% cashback', 4.15, 2, null, null, 'Priced by the home''s BER: 4.50% is the BER G rate; BER A is 4.20% and BER-exempt homes pay 4.55%. Cashback Plus pays 2% at drawdown and 1% more after 5 years on qualifying fixed rates.', '{first-time,trading-up,switch}'),
+  ('PTSB', '3 Year Fixed', 'fixed-3', 4.25, 4.7, 0.9, false, '2% cashback', 4.7, 2, null, null, '4.25% above 80% loan-to-value; 4.05% from 60% to 80%, 3.90% at 60% or less. Green rate for BER A or B homes: 4.05% above 80%. Rolls to PTSB''s managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). 2% cashback at drawdown.', '{first-time,trading-up,switch}'),
+  ('PTSB', '5 Year Fixed', 'fixed-5', 4.1, 4.55, 0.9, false, '2% cashback', 4.7, 2, null, null, '4.10% above 80% loan-to-value; 3.90% from 60% to 80%, 3.75% at 60% or less. Green rate for BER A or B homes: 3.95% above 80%. Rolls to PTSB''s managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). 2% cashback at drawdown.', '{first-time,trading-up,switch}'),
+  ('PTSB', '2 Year Fixed', 'fixed-2', 4.4, 4.78, 0.9, false, '2% cashback', 4.7, 2, null, null, '4.40% above 80% loan-to-value; 4.20% from 60% to 80%, 4.05% at 60% or less. Rolls to PTSB''s managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). 2% cashback at drawdown.', '{first-time,trading-up,switch}'),
+  ('PTSB', '4 Year Fixed', 'fixed-4', 3.7, 4.43, 0.9, false, null, 4.7, null, null, null, '3.70% above 80% loan-to-value; 3.45% from 60% to 80%, 3.20% at 60% or less. Rolls to PTSB''s managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). The 2% cashback offer excludes this rate.', '{first-time,trading-up,switch}'),
+  ('PTSB', '7 Year Fixed', 'fixed-7', 3.95, 4.36, 0.9, false, '2% cashback', 4.7, 2, null, null, '3.95% above 80% loan-to-value; 3.75% from 60% to 80%, 3.60% at 60% or less. Rolls to PTSB''s managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). 2% cashback at drawdown.', '{first-time,trading-up,switch}'),
+  ('PTSB', '3 Year Fixed', 'fixed-3', 4.05, 4.64, 0.9, true, '2% cashback', 4.7, 2, null, null, 'Green rate for BER A or B homes. 4.05% above 80% loan-to-value; 3.85% from 60% to 80%, 3.70% at 60% or less. Rolls to PTSB''s managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). 2% cashback at drawdown.', '{first-time,trading-up,switch}'),
+  ('PTSB', '5 Year Fixed', 'fixed-5', 3.95, 4.47, 0.9, true, '2% cashback', 4.7, 2, null, null, 'Green rate for BER A or B homes. 3.95% above 80% loan-to-value; 3.75% from 60% to 80%, 3.60% at 60% or less. Rolls to PTSB''s managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). 2% cashback at drawdown.', '{first-time,trading-up,switch}'),
+  ('PTSB', '3 Year Fixed (High Value)', 'fixed-3', 4.05, 4.64, 0.9, false, null, 4.7, null, null, 250000, 'High Value rate for loans of €250,000 or more. PTSB''s page does not say the 2% cashback applies to these rates, so none is counted. 4.05% above 80% loan-to-value; 3.80% from 60% to 80%, 3.70% at 60% or less. Rolls to PTSB''s managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less).', '{first-time,trading-up,switch}'),
+  ('PTSB', '5 Year Fixed (High Value)', 'fixed-5', 3.95, 4.47, 0.9, false, null, 4.7, null, null, 250000, 'High Value rate for loans of €250,000 or more. PTSB''s page does not say the 2% cashback applies to these rates, so none is counted. 3.95% above 80% loan-to-value; 3.70% from 60% to 80%, 3.60% at 60% or less. Rolls to PTSB''s managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less).', '{first-time,trading-up,switch}'),
+  ('PTSB', '3 Year Fixed (High Value)', 'fixed-3', 3.95, 4.6, 0.9, true, null, 4.7, null, null, 250000, 'Green rate for BER A or B homes. High Value rate for loans of €250,000 or more. PTSB''s page does not say the 2% cashback applies to these rates, so none is counted. 3.95% above 80% loan-to-value; 3.75% from 60% to 80%, 3.55% at 60% or less. Rolls to PTSB''s managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less).', '{first-time,trading-up,switch}'),
+  ('PTSB', '5 Year Fixed (High Value)', 'fixed-5', 3.85, 4.42, 0.9, true, null, 4.7, null, null, 250000, 'Green rate for BER A or B homes. High Value rate for loans of €250,000 or more. PTSB''s page does not say the 2% cashback applies to these rates, so none is counted. 3.85% above 80% loan-to-value; 3.65% from 60% to 80%, 3.50% at 60% or less. Rolls to PTSB''s managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less).', '{first-time,trading-up,switch}'),
+  ('ICS Mortgages', '3 Year Fixed', 'fixed-3', 5.95, 5.49, 0.9, false, null, 5.1, null, null, null, '5.95% (APRC 5.49%) above 70% loan-to-value; 5.90% (APRC 5.48%) at 70% or less. Rolls to ICS''s variable rate of 5.10%.', '{first-time,trading-up,switch}'),
+  ('ICS Mortgages', '5 Year Fixed', 'fixed-5', 5.95, 5.61, 0.9, false, null, 5.1, null, null, null, '5.95% (APRC 5.61%) above 70% loan-to-value; 5.90% (APRC 5.59%) at 70% or less. Rolls to ICS''s variable rate of 5.10%.', '{first-time,trading-up,switch}'),
+  ('ICS Mortgages', 'Variable', 'variable', 5.1, 5.27, 0.9, false, null, null, null, null, null, 'Same rate at every loan-to-value up to 90%.', '{first-time,trading-up,switch}'),
+  ('Bank of Ireland', 'Standard Variable', 'variable', 4.15, 4.3, 0.9, false, null, null, null, null, null, null, '{first-time,trading-up,switch}'),
+  ('AIB', 'LTV Variable', 'variable', 4.15, 4.24, 0.9, false, null, null, null, null, null, '4.15% above 80% loan-to-value; 3.95% from 50% to 80%, 3.75% at 50% or less.', '{first-time,trading-up,switch}'),
+  ('Haven (AIB Group)', 'Variable', 'variable', 4.15, 4.3, 0.9, false, null, null, null, null, null, '4.15% above 80% loan-to-value; 3.95% from 50% to 80%, 3.75% at 50% or less.', '{first-time,trading-up,switch}'),
+  ('Avant Money', 'Flex Mortgage (variable)', 'variable', 4.33, 4.44, 0.9, false, null, null, null, null, null, '12-month Euribor plus a margin fixed for the life of the loan, reset on the 10th of each month. 4.33% above 80% loan-to-value; 4.13% (APRC 4.23%) at 80% or less. Rate for 10 November to 9 December 2026.', '{first-time,trading-up,switch}'),
+  ('Bank of Ireland', 'Buy-to-Let 2 Year Fixed', 'fixed-2', 5.95, 6.3, 0.7, false, '2% cashback', 4.85, 2, null, null, 'Priced by the home''s BER: 5.95% is the BER G rate; BER A is 5.65% and BER-exempt homes pay 6.00%. Rolls to the buy-to-let variable rate of 4.85%. 2% cashback at drawdown on buy-to-let fixed rates.', '{investment}'),
+  ('Bank of Ireland', 'Buy-to-Let 5 Year Fixed', 'fixed-5', 6.1, 6.5, 0.7, false, '2% cashback', 4.85, 2, null, null, 'Priced by the home''s BER: 6.10% is the BER G rate; BER A is 5.80% and BER-exempt homes pay 6.15%. Rolls to the buy-to-let variable rate of 4.85%. 2% cashback at drawdown on buy-to-let fixed rates.', '{investment}'),
+  ('PTSB', 'Buy-to-Let 3 Year Fixed', 'fixed-3', 5.65, 5.94, 0.7, false, null, 5.55, null, null, null, 'Up to 70% loan-to-value. Rolls to PTSB''s buy-to-let managed variable rate for your loan-to-value at account opening (5.55% above 60%). Minimum loan €40,000.', '{investment}'),
+  ('PTSB', 'Buy-to-Let 5 Year Fixed', 'fixed-5', 5.85, 6.06, 0.7, false, null, 5.55, null, null, null, 'Up to 70% loan-to-value. Rolls to PTSB''s buy-to-let managed variable rate for your loan-to-value at account opening (5.55% above 60%). Minimum loan €40,000.', '{investment}'),
+  ('PTSB', 'Buy-to-Let Variable', 'variable', 5.55, 5.9, 0.7, false, null, null, null, null, null, '5.55% above 60% loan-to-value; 5.45% from 50% to 60%, 5.30% at 50% or less. Minimum loan €40,000.', '{investment}'),
+  ('ICS Mortgages', 'Buy-to-Let Variable', 'variable', 6.05, 6.42, 0.7, false, null, null, null, null, null, 'Individual investors, capital and interest: 6.05% (APRC 6.42%) at 70% loan-to-value or less, 5.95% (APRC 6.31%) at 60% or less. Company investors: APRC 6.45% / 6.35%. Interest-only, Flexi and pension rates differ.', '{investment}')
+) as seed(lender, name, rate_type, rate_percent, aprc_percent, max_ltv, green, cashback,
+          revert_rate_percent, cashback_percent, cashback_flat, min_loan, details, audience)
 where not exists (select 1 from mortgage_products);
-
--- Backfill revert/cashback for rows seeded before those fields existed.
--- Only touches nulls, so admin edits are never overwritten (re-runnable).
-update mortgage_products p
-   set revert_rate_percent = coalesce(p.revert_rate_percent, b.revert),
-       cashback_percent    = coalesce(p.cashback_percent, b.cb)
-  from (values
-    ('Haven (AIB Group)', '4 Year Fixed',            3.95::numeric, null::numeric),
-    ('AIB',               '5 Year Fixed',            3.75, null),
-    ('Avant Money',       'Full-term Fixed',         null, 1),
-    ('Avant Money',       '4 Year Fixed',            3.85, 2),
-    ('Avant Money',       '3 Year Fixed',            3.85, null),
-    ('Avant Money',       '7 Year Fixed',            3.85, null),
-    ('Avant Money',       '10 Year Fixed',           3.85, null),
-    ('Bank of Ireland',   '2 Year Fixed',            4.15, 2),
-    ('Bank of Ireland',   '4 Year Fixed',            4.15, 2),
-    ('PTSB',              '3 Year Fixed',            4.70, 2),
-    ('PTSB',              '5 Year Fixed',            4.70, 2),
-    ('ICS Mortgages',     '3 Year Fixed',            4.30, null),
-    ('ICS Mortgages',     'Buy-to-Let 5 Year Fixed', 5.00, null),
-    ('Bank of Ireland',   'Buy-to-Let 2 Year Fixed', 4.95, null)
-  ) as b(lender, name, revert, cb)
- where p.lender = b.lender and p.name = b.name
-   and (p.revert_rate_percent is null or p.cashback_percent is null);
 
 -- ── Ireland income tax calculator rates ─────────────────────────────────────
 -- One JSONB row per tax year holding the full YearRates config (income tax
@@ -544,3 +567,16 @@ alter table public.mail_failures enable row level security;
 
 comment on table public.mail_failures is
   'Server-only log of emails the site failed to send (no addresses or bodies). RLS deny-all is intentional; pg owner access bypasses RLS.';
+
+-- ── Table privileges for the API roles ──────────────────────────────────────
+-- The app never uses the Data API and connects as postgres, the owner of every
+-- table, so anon / authenticated / service_role need no table privileges at
+-- all. Supabase's default privileges for tables postgres creates still give
+-- them TRUNCATE, REFERENCES, TRIGGER and MAINTAIN (TRUNCATE ignores RLS), so
+-- revoke them here, last, after every table exists. The auth hook reads
+-- profiles as supabase_auth_admin and needs SELECT. Re-runnable. For the live
+-- database: db/migrations/20261130c_revoke_public_table_grants.sql.
+revoke all on all tables in schema public from anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  revoke all on tables from anon, authenticated, service_role;
+grant select on public.profiles to supabase_auth_admin;

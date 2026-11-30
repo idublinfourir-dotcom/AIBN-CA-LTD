@@ -1,7 +1,7 @@
 /* ──────────────────────────────────────────────────────────────────────────
    Ireland R&D (Research & Development) Corporation Tax Credit calculator.
 
-   PURE FUNCTIONS ONLY, no React, no I/O, so every figure is unit-testable.
+   PURE FUNCTIONS ONLY (no React, no I/O) so every figure is unit-testable.
    The editable rates/thresholds live in RD_CONFIG_DEFAULT below: the single
    code source of truth (fallback + default arg of computeRdCredit). RD_CREDIT
    is derived from it plus two PROSE-ONLY fields (effectiveBenefitPercent,
@@ -12,7 +12,7 @@
      ON TOP of the normal deduction for the same spend, so combined with the
      12.5% trading deduction the effective benefit is ~47.5% of qualifying spend.
    - The credit is paid in THREE annual instalments (it is NOT netted against
-     the CT liability first; the company elects offset or cash repayment):
+     the CT liability first, the company elects offset or cash repayment):
        1st instalment = the GREATER of (a) 50% of the credit, or
                         (b) the first-year threshold (€87,500), capped at the
                         credit. → a claim ≤ €87,500 is paid in full in year one.
@@ -20,15 +20,17 @@
        3rd instalment = the remaining balance.
      For large claims this resolves to a fixed 50% / 30% / 20% split.
 
-   Sources (verified July 2026):
-   - Rate 35% + €87,500 first-year threshold (Budget 2026 / Finance Act 2025,
-     accounting periods commencing on or after 1 January 2026):
+   Sources (verified October 2026):
+   - Rate 35% + €87,500 first-year threshold (Finance Act 2025, accounting
+     periods with a specified return date on or after 23 September 2027, in
+     general those ending 31 December 2026 or later; before that 30% and
+     €75,000). Revenue TDM 29-02-03 (updated April 2026):
        revenue.ie/en/companies-and-charities/reliefs-and-exemptions/research-and-development-rd-tax-credit
        taxsummaries.pwc.com/ireland/corporate/tax-credits-and-incentives
    - Three-instalment mechanism (greater of 50% / threshold; 3/5 of balance):
        revenue.ie R&D Corporation Tax Credit guidelines (Part 29-02-03)
 
-   Figures are ESTIMATES for guidance only, not tax advice. Whether spend
+   Figures are ESTIMATES for guidance only: not tax advice. Whether spend
    qualifies (the science test, eligible cost categories) is the hard part and
    must be assessed case by case. Confirm with a qualified adviser or revenue.ie.
 
@@ -40,7 +42,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 /** When the rate/threshold below were last checked against Revenue. */
-export const RD_LAST_REVIEWED = "July 2026";
+export const RD_LAST_REVIEWED = "November 2026";
 export const RD_SOURCE_URL =
   "https://www.revenue.ie/en/companies-and-charities/reliefs-and-exemptions/research-and-development-rd-tax-credit/index.aspx";
 
@@ -68,13 +70,14 @@ export const RD_CONFIG_DEFAULT: RdConfig = {
 
 /* The editable numbers + two PROSE-ONLY fields that are never used in the maths
    (combinedBenefit is DERIVED from credit + deduction, not effectiveBenefitPercent;
-   effectiveFrom is a display date). Derived from RD_CONFIG_DEFAULT, no drift. */
+   effectiveFrom is a display date). Derived from RD_CONFIG_DEFAULT: no drift. */
 export const RD_CREDIT = {
   ...RD_CONFIG_DEFAULT,
   /** Credit + deduction headline: ~47.5% effective benefit (prose only). */
   effectiveBenefitPercent: 47.5,
   /** When these figures take effect (prose only). */
-  effectiveFrom: "accounting periods commencing on or after 1 January 2026",
+  effectiveFrom:
+    "accounting periods with a tax return due on or after 23 September 2027 (in general, ending 31 December 2026 or later)",
 };
 
 const finiteNum = (v: unknown): number | null =>
@@ -100,6 +103,34 @@ export function parseRdConfig(raw: unknown): RdConfig | null {
     firstYearThresholdEur: threshold,
     secondInstalmentFraction: frac,
   };
+}
+
+/* Accounting periods with a specified return date before 23 September 2027 (in
+   general, ending before 31 December 2026) keep the old 30% and €75,000 (Revenue
+   TDM 29-02-03). History, so constants rather than editable config. */
+export const RD_EARLIER_PERIOD = { ratePercent: 30, firstYearThresholdEur: 75_000 };
+
+/* A specified return date on or after 23 September 2028 (in general, periods
+   ending 31 December 2027 or later): €105,000 in year one. Finance (No. 2) Bill
+   2026 s.26(1)(b)(i) and (2)(a), as amended in Dáil committee on 12 November
+   2026, read 18 November 2026. NOT LAW YET: when the Act is signed, check the
+   figure and the date, and drop the "Finance Bill" wording in the R&D calculator
+   (ireland-rd-tax-credit-calculator.tsx) and page.
+   The same section raises the outsourcing limits (15% / €100,000 to 20% /
+   €200,000) for the same periods; outsourcing is not modelled here. */
+export const RD_LATER_PERIOD = { firstYearThresholdEur: 105_000 };
+
+export type RdPeriod = "later" | "current" | "earlier";
+/** Newest first: the calculator opens on it. */
+export const RD_PERIODS: RdPeriod[] = ["later", "current", "earlier"];
+
+/** The config for a period: the current one, the Finance Bill's higher
+    first-year amount for a later period, or the old rate and first-year amount
+    for an earlier one. */
+export function rdConfigForPeriod(config: RdConfig, period: RdPeriod): RdConfig {
+  if (period === "earlier") return { ...config, ...RD_EARLIER_PERIOD };
+  if (period === "later") return { ...config, ...RD_LATER_PERIOD };
+  return config;
 }
 
 /** Shown beside the qualifying-spend input. */
