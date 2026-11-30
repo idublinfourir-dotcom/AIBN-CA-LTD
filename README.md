@@ -129,11 +129,21 @@ Short version; `AGENTS.md` has the detail and the reasons.
 - **Abuse limits.** Every public form (contact, signup, password reset,
   Founders Hub requests) is throttled per IP and per email address
   (`app/lib/rate-limit.ts`). Only hashes are stored.
+- **SEO.** `app/sitemap.ts` and `app/robots.ts` generate the sitemap and
+  robots file. Every page names its own `www` address as canonical, set once
+  in the root layout (`alternates: { canonical: "./" }`), so query strings and
+  other hosts never count as separate pages. Google Search Console has the
+  domain as a verified property (see DNS below).
+- **Page speed.** The homepage hero clips are 720p H.264 with a size budget
+  that fails CI when a replacement is too heavy
+  (`app/lib/hero-media-budget.test.ts`, which also holds the ffmpeg command).
+  The first poster and each inner page's top photo are preloaded from the
+  `<head>`, because they are the largest thing each page paints.
 
 ## Testing
 
 **Unit tests:** `npm test`. Covers the tax maths, rate validation, email
-templates and other pure logic in `app/lib/`.
+templates and other pure logic in `app/lib/`, plus the hero media size budget.
 
 **End-to-end tests:** Playwright, in `e2e/`. The folder is gitignored and
 Playwright is not a project dependency, so it lives on the machine that runs
@@ -149,7 +159,10 @@ The config starts a local SMTP sink on `:2525` and the production server on
 `:3100`, so no test email leaves the machine. The tests do use the real
 database: most specs create and delete their own `pw-*@example.com` users,
 but `contact-wizard.spec.ts` leaves `pw-wizard@example.com` enquiries to
-clean up afterwards. Note that `npm install` removes Playwright again.
+clean up afterwards. `host-redirect.spec.ts` (the `vercel.app` redirect) and
+`seo-speed.spec.ts` (canonical tags, image preloads, homepage byte budget) are
+read-only and block every outside host. Note that `npm install` removes
+Playwright again.
 
 ## Deployment
 
@@ -162,7 +175,18 @@ clean up afterwards. Note that `npm install` removes Playwright again.
   passes.
 - Server functions run in **Dublin** (`dub1`, set in `vercel.json`), next to the
   Supabase database (`eu-west-1`) and most visitors. Vercel's default is
-  Washington (`iad1`), which put every page render across the Atlantic.
+  Washington (`iad1`), which put every page render across the Atlantic. The
+  `x-vercel-id` response header shows the region (`<edge>::dub1::...`).
+- **DNS** is managed at webhostingireland (the domain's nameservers). Don't
+  remove these records:
+  - `MX` to Zoho, the `v=spf1 include:zohomail.com` TXT and the
+    `zmail._domainkey` DKIM record: the firm's email.
+  - `_dmarc` TXT `v=DMARC1; p=none`: tells mail providers the domain is set
+    up; it blocks nothing.
+  - The root `google-site-verification=...` TXT: keeps Google Search Console
+    verified.
+  - The `_vercel` TXT records: Vercel's domain verification.
+  - The two root `zoho-verification=...` TXT records: Zoho's domain verification.
 - To confirm a change is live, look for it on the live domain itself rather
   than trusting the deployment list.
 - **Web Analytics** covers public pages only, never `/admin` or `/portal`. It
