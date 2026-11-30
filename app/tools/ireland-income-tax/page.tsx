@@ -4,11 +4,13 @@ import { ContactCta } from "../../components/sections";
 import { CalculatorTabs } from "../../components/calculator-tabs";
 import { IrelandIncomeTaxCalculator } from "../../components/ireland-income-tax-calculator";
 import { getTaxRates } from "../../lib/tax-data";
+import { comparisonYears } from "../../lib/ireland-income-tax";
+
+const { current, prior } = comparisonYears();
 
 export const metadata: Metadata = {
-  title: "Ireland Income Tax Calculator (Income Tax + USC + PRSI): 2026",
-  description:
-    "Estimate your Irish personal tax for 2026: income tax, USC and PRSI, with pension relief, tax credits and a 2025 comparison. Republic of Ireland.",
+  title: `Ireland Income Tax Calculator (Income Tax + USC + PRSI): ${current}`,
+  description: `Estimate your Irish personal tax for ${current}: income tax, USC and PRSI, with pension relief, tax credits and a ${prior} comparison. Republic of Ireland.`,
 };
 
 const notes = [
@@ -21,8 +23,8 @@ const notes = [
     body: "Applies the age-banded relief cap to the first €115,000 of earnings. Pension contributions reduce income tax only, never USC or PRSI, and anything above the cap attracts no relief.",
   },
   {
-    title: "2026 vs 2025",
-    body: "Shows both tax years side by side and the year-on-year change, so clients can see the impact of the Budget changes in USC bands and the PRSI rate.",
+    title: `${current} vs ${prior}`,
+    body: "Shows both tax years side by side and the year-on-year change, so you can see what each Budget changed in the bands, credits, USC and PRSI.",
   },
 ];
 
@@ -42,7 +44,7 @@ export default async function IrelandIncomeTaxPage() {
           />
         }
         title="Ireland income tax calculator"
-        lede="Estimate your Irish income tax, USC and PRSI for 2026, including pension relief and tax credits, with a 2025 comparison alongside."
+        lede={`Estimate your Irish income tax, USC and PRSI for ${current}, including pension relief and tax credits, with a ${prior} comparison alongside. The ${current} figures are those announced in Budget ${current}; the Finance (No. 2) Bill 2026 that enacts them is not law yet.`}
       />
 
       <Container className="py-16 sm:py-20">

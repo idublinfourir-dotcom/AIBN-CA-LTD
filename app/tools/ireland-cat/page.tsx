@@ -9,13 +9,13 @@ import { getCatData } from "../../lib/cat-data";
 export const metadata: Metadata = {
   title: "Ireland CAT Calculator: Gift & Inheritance Tax (Group A/B/C)",
   description:
-    "Estimate Irish Capital Acquisitions Tax on a gift or inheritance. Group A/B/C thresholds (€400,000 / €40,000 / €20,000), the €3,000 small-gift exemption, agricultural and business relief at 90%, prior-benefit aggregation and 33%, with the pay & file date. Republic of Ireland.",
+    "Estimate Irish Capital Acquisitions Tax on a gift or inheritance. Group A/B/C thresholds (€420,000 / €44,000 / €22,000 from 7 October 2026), the €3,000 small-gift exemption, agricultural and business relief at 90%, prior-benefit aggregation and 33%, with the pay & file date. Republic of Ireland.",
 };
 
 const notes = [
   {
     title: "Group thresholds",
-    body: "Your relationship to the disponer sets the tax-free threshold: €400,000 for children (Group A), €40,000 for close relatives (B) and €20,000 for everyone else (C). The tool works out which one applies to you.",
+    body: "Your relationship to the disponer sets the tax-free threshold: €420,000 for children (Group A), €44,000 for close relatives (B) and €22,000 for everyone else (C), for gifts and inheritances from 7 October 2026. The tool works out which one applies to you.",
   },
   {
     title: "Farm & business relief",

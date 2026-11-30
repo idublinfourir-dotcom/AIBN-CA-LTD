@@ -57,6 +57,13 @@ export default async function IrelandMortgagePage() {
           />
         </div>
 
+        <p className="mt-6 text-sm leading-6 text-muted">
+          Budget 2027 raises Help to Buy for first-time buyers of a new home from €30,000 to
+          €35,000, for contracts signed from 7 October 2026 (or, for a self-build, a first mortgage
+          drawdown from that date). Announced in Budget 2027, subject to the Finance Bill (checked
+          16 November 2026).
+        </p>
+
         <div className="mt-12 grid gap-6 sm:grid-cols-3">
           {notes.map((note) => (
             <div key={note.title} className="rounded-none border border-line bg-surface p-6">

@@ -11,18 +11,37 @@
 import { useMemo, useState } from "react";
 import {
   computeRdCredit,
+  rdConfigForPeriod,
   RD_CREDIT,
+  RD_PERIODS,
   RD_QUALIFYING_NOTE,
   RD_LAST_REVIEWED,
   RD_SOURCE_URL,
   type RdConfig,
+  type RdPeriod,
 } from "../lib/ireland-rd-tax-credit";
 import {
   CurrencyField,
   LegendDot,
   ProportionBar,
   ResultDisclaimer,
+  SelectField,
 } from "./calculator-fields";
+
+const PERIOD_LABELS: Record<RdPeriod, string> = {
+  later: "23 Sep 2028 or later (Finance Bill)",
+  current: "23 Sep 2027 to 22 Sep 2028",
+  earlier: "Before 23 Sep 2027",
+};
+
+const PERIOD_HINTS: Record<RdPeriod, string> = {
+  later:
+    "In general, a period ending 31 December 2027 or later: {rate} credit, with the first {threshold} paid in year one. The higher year-one amount is in the Finance Bill, not law yet.",
+  current:
+    "In general, a period ending 31 December 2026 or during 2027 before December: {rate} credit, with the first {threshold} paid in year one.",
+  earlier:
+    "In general, a period ending before 31 December 2026: {rate} credit, with the first {threshold} paid in year one.",
+};
 
 const money = (n: number) =>
   new Intl.NumberFormat("en-IE", {
@@ -65,9 +84,13 @@ function InstalmentRow({
   );
 }
 
-export function IrelandRdTaxCreditCalculator({ config }: { config: RdConfig }) {
+export function IrelandRdTaxCreditCalculator({ config: current }: { config: RdConfig }) {
   const [spend, setSpend] = useState(0);
   const [grant, setGrant] = useState(0);
+  // Opens on the period whose figures are law now; the Finance Bill's later
+  // period (RD_PERIODS[0]) is one choice away.
+  const [period, setPeriod] = useState<RdPeriod>("current");
+  const config = useMemo(() => rdConfigForPeriod(current, period), [current, period]);
 
   const r = useMemo(() => computeRdCredit(spend, grant, config), [spend, grant, config]);
   const { year1, year2, year3 } = r.instalments;
@@ -91,6 +114,21 @@ export function IrelandRdTaxCreditCalculator({ config }: { config: RdConfig }) {
           {RD_CREDIT.effectiveBenefitPercent}%. It&rsquo;s
           paid to you over three years, or set against tax you owe.
         </div>
+
+        <SelectField
+          label="Corporation tax return due"
+          value={period}
+          onChange={(v) => setPeriod(v as RdPeriod)}
+          hint={PERIOD_HINTS[period]
+            .replace("{rate}", `${config.ratePercent}%`)
+            .replace("{threshold}", eur0(config.firstYearThresholdEur))}
+        >
+          {RD_PERIODS.map((p) => (
+            <option key={p} value={p}>
+              {PERIOD_LABELS[p]}
+            </option>
+          ))}
+        </SelectField>
 
         <CurrencyField
           label="Qualifying R&D expenditure"

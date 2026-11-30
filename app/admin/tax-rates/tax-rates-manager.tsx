@@ -103,12 +103,22 @@ function YearForm({ rates }: { rates: YearRates }) {
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Euro name="credit_personal_single" value={it.credits.personalSingle} label="Personal, single" />
         <Euro name="credit_personal_married" value={it.credits.personalMarried} label="Personal, married" />
+        <Euro name="credit_personal_widowed" value={it.credits.personalWidowed} label="Personal, widowed, no children" />
         <Euro name="credit_employee_paye" value={it.credits.employeePaye} label="Employee PAYE" />
         <Euro name="credit_earned_income" value={it.credits.earnedIncome} label="Earned income" />
         <Euro name="credit_employment_cap" value={it.credits.employmentCombinedCap} label="PAYE + earned cap" />
         <Euro name="credit_spccc" value={it.credits.spccc} label="SPCCC" />
         <Euro name="credit_age_single" value={it.credits.ageSingle} label="Age, single" />
         <Euro name="credit_age_married" value={it.credits.ageMarried} label="Age, married" />
+        <Euro name="credit_home_carer" value={it.credits.homeCarer} label="Home carer" />
+        <Euro name="home_carer_threshold" value={it.homeCarerIncomeThreshold} label="Home carer full up to" />
+      </div>
+
+      <SectionTitle>Rent tax credit</SectionTitle>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Pct name="rent_credit_rate" value={it.rentCredit.rate} label="Share of rent" />
+        <Euro name="rent_credit_max_single" value={it.rentCredit.maxSingle} label="Maximum, one person (€)" />
+        <Euro name="rent_credit_max_joint" value={it.rentCredit.maxJoint} label="Maximum, couple (€)" />
       </div>
 
       <SectionTitle>USC</SectionTitle>
@@ -132,7 +142,7 @@ function YearForm({ rates }: { rates: YearRates }) {
 
       <SectionTitle>PRSI</SectionTitle>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Pct name="prsi_rate" value={prsi.rate} label="Flat rate" />
+        <Pct name="prsi_rate" value={prsi.rate} label="Blended rate for the year" />
         <Euro name="prsi_min" value={prsi.selfEmployedMinimum} label="Class S minimum (€)" />
         <Euro name="prsi_weekly_exemption" value={prsi.weeklyExemptionThreshold} label="Weekly exemption (€)" />
         <Euro name="prsi_weekly_credit_max" value={prsi.weeklyCreditMax} label="Weekly credit max (€)" />

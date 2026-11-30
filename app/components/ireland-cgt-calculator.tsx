@@ -2,7 +2,8 @@
 
 /* Ireland Capital Gains Tax calculator. Proceeds less the indexed allowable
    cost gives the gain; PPR relief, losses and the €1,270 exemption reduce it;
-   the rate (33%, or 10% Entrepreneur Relief / 40% / 15%) gives the CGT due.
+   the rate (31% from 7 October 2026, 33% before; or 10% Entrepreneur Relief /
+   40% / 15%) gives the CGT due.
 
    The rates and the indexation multiplier table are passed in as props: the
    server page reads them from Supabase (editable at /admin/cgt-rates) and falls
@@ -11,8 +12,13 @@
 import { useMemo, useState } from "react";
 import {
   computeCgt,
+  standardRateFor,
   CGT_LAST_REVIEWED,
+  CGT_SALE_YEARS,
   CGT_SOURCE_URL,
+  PREVIOUS_STANDARD_RATE,
+  RATE_CUT_DATE,
+  type SaleDate,
   type CgtConfig,
   type CgtMultiplier,
   type CgtResult,
@@ -100,7 +106,7 @@ function Row({
   );
 }
 
-function ResultCard({ r }: { r: CgtResult }) {
+function ResultCard({ r, other }: { r: CgtResult; other?: { rate: number; before: boolean; total: number } }) {
   const view = r.isLoss
     ? { tag: { text: "Allowable loss", cls: "bg-navy-900 text-white" }, hero: r.disposalLoss, sub: "No CGT: this disposal is a loss you can carry forward or set against other gains." }
     : r.totalTax > 0
@@ -169,6 +175,12 @@ function ResultCard({ r }: { r: CgtResult }) {
           />
         ))}
         <Row label="Total CGT due" value={money(r.totalTax)} strong muted />
+        {other && other.total !== r.totalTax && (
+          <Row
+            label={`Tax if sold ${other.before ? "before" : "from"} 7 October 2026 (${other.rate}%)`}
+            value={money(other.total)}
+          />
+        )}
         {r.lossCarried > 0 && (
           <Row label="Losses carried forward" value={money(r.lossCarried)} />
         )}
@@ -189,7 +201,9 @@ export function IrelandCgtCalculator({
   const [disposalCosts, setDisposalCosts] = useState(0);
   const [acquisitionCost, setAcquisitionCost] = useState(0);
   const [acqYearKey, setAcqYearKey] = useState("none");
-  const [disposalMonth, setDisposalMonth] = useState("");
+  const [saleMonth, setSaleMonth] = useState("");
+  const [saleYear, setSaleYear] = useState(String(CGT_SALE_YEARS[0]));
+  const [octoberPart, setOctoberPart] = useState<"early" | "late">("late");
 
   const [showEnhancement, setShowEnhancement] = useState(false);
   const [enhancementCost, setEnhancementCost] = useState(0);
@@ -214,35 +228,64 @@ export function IrelandCgtCalculator({
   const acqMult = acqYearKey === "none" ? 1 : multMap.get(acqYearKey) ?? 1;
   const enhMult = enhYearKey === "none" ? 1 : multMap.get(enhYearKey) ?? 1;
 
-  const r = useMemo(
+  /* Only October 2026 needs a day: the rate changed on the 7th. */
+  const inCutMonth =
+    saleMonth !== "" &&
+    Number(saleYear) === RATE_CUT_DATE.year &&
+    Number(saleMonth) === RATE_CUT_DATE.month;
+  const saleDate: SaleDate | undefined = useMemo(
     () =>
-      computeCgt(
-        {
-          proceeds,
-          disposalCosts,
-          acquisitionCost,
-          acquisitionMultiplier: acqMult,
-          enhancementCost: showEnhancement ? enhancementCost : 0,
-          enhancementMultiplier: showEnhancement ? enhMult : 1,
-          currentYearLosses: showLosses ? currentYearLosses : 0,
-          broughtForwardLosses: showLosses ? broughtForwardLosses : 0,
-          applyExemption: true,
-          ppr: showPpr ? { monthsOwned, monthsOccupied } : undefined,
-          rateMode: showRelief ? rateMode : "standard",
-          entrepreneurReliefUsedEur: entrepreneurUsed,
-          disposalMonth: disposalMonth ? Number(disposalMonth) : undefined,
-        },
-        config,
-      ),
-    [
-      proceeds, disposalCosts, acquisitionCost, acqMult, showEnhancement, enhancementCost,
-      enhMult, showLosses, currentYearLosses, broughtForwardLosses, showPpr, monthsOwned,
-      monthsOccupied, showRelief, rateMode, entrepreneurUsed, disposalMonth, config,
-    ],
+      saleMonth === ""
+        ? undefined
+        : {
+            year: Number(saleYear),
+            month: Number(saleMonth),
+            day: inCutMonth ? (octoberPart === "early" ? 1 : RATE_CUT_DATE.day) : undefined,
+          },
+    [saleMonth, saleYear, inCutMonth, octoberPart],
   );
+  const standardRate = standardRateFor(config, saleDate);
+
+  const { r, otherTotal } = useMemo(() => {
+    const input = {
+      proceeds,
+      disposalCosts,
+      acquisitionCost,
+      acquisitionMultiplier: acqMult,
+      enhancementCost: showEnhancement ? enhancementCost : 0,
+      enhancementMultiplier: showEnhancement ? enhMult : 1,
+      currentYearLosses: showLosses ? currentYearLosses : 0,
+      broughtForwardLosses: showLosses ? broughtForwardLosses : 0,
+      applyExemption: true,
+      ppr: showPpr ? { monthsOwned, monthsOccupied } : undefined,
+      rateMode: showRelief ? rateMode : "standard",
+      entrepreneurReliefUsedEur: entrepreneurUsed,
+      saleDate,
+    };
+    // The same sale on the other side of the 7 October 2026 cut, for comparison.
+    const otherDate: SaleDate =
+      standardRateFor(config, saleDate) === PREVIOUS_STANDARD_RATE
+        ? { year: 2027, month: 1 }
+        : { year: 2026, month: 3 };
+    return {
+      r: computeCgt(input, config),
+      otherTotal: computeCgt({ ...input, saleDate: otherDate }, config).totalTax,
+    };
+  }, [
+    proceeds, disposalCosts, acquisitionCost, acqMult, showEnhancement, enhancementCost,
+    enhMult, showLosses, currentYearLosses, broughtForwardLosses, showPpr, monthsOwned,
+    monthsOccupied, showRelief, rateMode, entrepreneurUsed, saleDate, config,
+  ]);
+
+  const before = standardRate !== PREVIOUS_STANDARD_RATE;
+  const other = {
+    before,
+    rate: before ? PREVIOUS_STANDARD_RATE : config.standardRatePercent,
+    total: otherTotal,
+  };
 
   const rateOptions: { value: RateMode; label: string }[] = [
-    { value: "standard", label: `Standard ${config.standardRatePercent}%` },
+    { value: "standard", label: `Standard ${standardRate}%` },
     { value: "entrepreneur", label: `Entrepreneur ${config.entrepreneurRatePercent}%` },
     { value: "rate40", label: "Foreign life 40%" },
     { value: "rate15", label: "VC fund 15%" },
@@ -304,19 +347,43 @@ export function IrelandCgtCalculator({
           </div>
         )}
 
-        <SelectField
-          label="Month of sale (optional)"
-          value={disposalMonth}
-          onChange={setDisposalMonth}
-          hint="Sets the CGT payment date: Jan–Nov is due 15 December, December is due 31 January."
-        >
-          <option value="">Select a month…</option>
-          {MONTHS.map((m, i) => (
-            <option key={m} value={String(i + 1)}>
-              {m}
-            </option>
-          ))}
-        </SelectField>
+        <div>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,8rem)] sm:items-end">
+            <SelectField label="Month of sale (optional)" value={saleMonth} onChange={setSaleMonth}>
+              <option value="">Select a month…</option>
+              {MONTHS.map((m, i) => (
+                <option key={m} value={String(i + 1)}>
+                  {m}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField label="Year of sale" value={saleYear} onChange={setSaleYear}>
+              {CGT_SALE_YEARS.map((y) => (
+                <option key={y} value={String(y)}>
+                  {y}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <p className="mt-1 text-xs leading-5 text-muted">
+            Sets the rate and the payment date. The standard rate was {PREVIOUS_STANDARD_RATE}% for
+            sales before 7 October 2026 and is {config.standardRatePercent}% from then on. A sale
+            from January to November is paid by 15 December, a December sale by 31 January. Sales
+            before 2026 had other rules and are not covered.
+          </p>
+        </div>
+
+        {inCutMonth && (
+          <SegmentedField<"early" | "late">
+            label="Date in October 2026"
+            value={octoberPart}
+            onChange={setOctoberPart}
+            options={[
+              { value: "early", label: `1 to 6 · ${PREVIOUS_STANDARD_RATE}%` },
+              { value: "late", label: `7 to 31 · ${config.standardRatePercent}%` },
+            ]}
+          />
+        )}
 
         {/* optional sections */}
         <div className="flex flex-col gap-3 border-t border-line pt-5">
@@ -362,7 +429,7 @@ export function IrelandCgtCalculator({
                   label="Entrepreneur Relief already used (lifetime)"
                   value={entrepreneurUsed}
                   onChange={setEntrepreneurUsed}
-                  hint={`Gains already relieved at ${config.entrepreneurRatePercent}%. The lifetime cap is ${money(config.entrepreneurLifetimeCapEur)}; anything above it is taxed at ${config.standardRatePercent}%.`}
+                  hint={`Gains already relieved at ${config.entrepreneurRatePercent}%. The lifetime cap is ${money(config.entrepreneurLifetimeCapEur)}; anything above it is taxed at ${standardRate}%.`}
                 />
               )}
             </div>
@@ -390,7 +457,7 @@ export function IrelandCgtCalculator({
 
       {/* results */}
       <div className="flex flex-col">
-        <ResultCard r={r} />
+        <ResultCard r={r} other={other} />
         <ResultDisclaimer asOf={CGT_LAST_REVIEWED} sourceUrl={CGT_SOURCE_URL} />
       </div>
     </div>

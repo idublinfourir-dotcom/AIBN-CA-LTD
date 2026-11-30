@@ -11,7 +11,6 @@ import {
   computeCorporationTax,
   CT_LAST_REVIEWED,
   CT_SOURCE_URL,
-  PILLAR_TWO,
   type CtConfig,
 } from "../lib/ireland-corporation-tax";
 import {
@@ -186,7 +185,11 @@ export function IrelandCorporationTaxCalculator({ config }: { config: CtConfig }
           <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
             Large groups: Pillar Two
           </h3>
-          <p className="mt-2 text-xs leading-5 text-muted">{PILLAR_TWO.note}</p>
+          <p className="mt-2 text-xs leading-5 text-muted">
+            A 15% minimum effective rate (Pillar Two) applies only to groups with consolidated
+            annual revenue of €750 million or more in at least two of the four preceding years. It
+            does not affect the standard rates below.
+          </p>
         </div>
 
         <ResultDisclaimer asOf={CT_LAST_REVIEWED} sourceUrl={CT_SOURCE_URL} />

@@ -7,7 +7,7 @@ import { CAT_CONFIG_DEFAULT } from "./ireland-cat.ts";
 
 const good: RawCatConfig = {
   ratePercent: 33,
-  thresholds: { groupA: 400_000, groupB: 40_000, groupC: 20_000 },
+  thresholds: { groupA: 420_000, groupB: 44_000, groupC: 22_000 },
   smallGiftExemptionEur: 3_000,
   reliefs: { agriculturalPercent: 90, businessPercent: 90, dwellingHousePercent: 100 },
 };
@@ -18,7 +18,7 @@ test("accepts the code default, returns typed config", () => {
   if (r.ok) assert.deepEqual(r.value, CAT_CONFIG_DEFAULT);
 });
 
-test("rejects a rate outside 0–100", () => {
+test("rejects a rate outside 0 to 100", () => {
   const r = validateCatConfig({ ...good, ratePercent: 120 });
   assert.equal(r.ok, false);
   if (!r.ok) assert.match(r.message, /rate/i);

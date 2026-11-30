@@ -4,7 +4,7 @@
    The UI (ireland-mortgage-calculator.tsx) imports these so the figures
    stay in one auditable place.
 
-   Live products and policy come from Postgres (mortgage_products /
+   Live products and policy come from Supabase (mortgage_products /
    mortgage_settings, editable in /admin/mortgage-rates: see
    mortgage-data.ts). LENDER_PRODUCTS and DEFAULT_POLICY below are the
    seed data and the fallback when the DB is unreachable. Monthly
@@ -13,7 +13,7 @@
    → €864.93/month).
    ────────────────────────────────────────────────────────────────────────── */
 
-export const RATES_AS_OF = "July 2026";
+export const RATES_AS_OF = "November 2026";
 
 /* ---------- product / applicant types ---------- */
 
@@ -93,6 +93,8 @@ export interface LenderProduct {
   cashbackPercent?: number;
   /** Flat euro cashback (e.g. 5000 for a €5,000 offer). */
   cashbackFlat?: number;
+  /** Smallest loan the rate is offered on (High Value rates: 250000). */
+  minLoan?: number;
   /** Longer offer description shown in the per-product details view. */
   details?: string;
   /** Which buyer types the product is open to. */
@@ -101,6 +103,16 @@ export interface LenderProduct {
 
 const OWNER_OCCUPIER: ProductType[] = ["first-time", "trading-up", "switch"];
 
+/* The November 2026 snapshot (17 Nov 2026: every term AIB, Haven, Avant and
+   Bank of Ireland offer, read live; PTSB (effective 22 Oct) and ICS (correct
+   as at 1 Nov) from pages the owner pasted; High Value rows carry `minLoan`. Re-checked
+   16 Nov 2026: Avant, Bank of Ireland
+   and Haven live, AIB and PTSB from archived copies of 1 and 2 Nov, ICS from
+   its own rates page, correct as at 1 Nov). Before that, the
+   October 2026 snapshot: the live rows as re-checked on the lenders' own
+   pages on 28 Oct 2026. Each row shows the rate every borrower it admits can
+   get: the top LTV band (AIB, Haven, Avant, PTSB, ICS) or the BER G rate (Bank
+   of Ireland). Withdrawn products are hidden in the database, not listed here. */
 export const LENDER_PRODUCTS: LenderProduct[] = [
   // ── Green fixed ──
   {
@@ -112,7 +124,8 @@ export const LENDER_PRODUCTS: LenderProduct[] = [
     aprcPercent: 3.9,
     maxLtv: 0.9,
     green: true,
-    revertRatePercent: 3.95,
+    revertRatePercent: 4.15,
+    details: "Green rate for homes rated BER B3 or better. Rolls to Haven's variable rate (4.15% above 80% loan-to-value).",
     audience: OWNER_OCCUPIER,
   },
   {
@@ -120,24 +133,211 @@ export const LENDER_PRODUCTS: LenderProduct[] = [
     lender: "AIB",
     name: "5 Year Fixed",
     rateType: "fixed-5",
-    ratePercent: 3.25,
-    aprcPercent: 3.86,
+    ratePercent: 3.4,
+    aprcPercent: 3.97,
     maxLtv: 0.9,
     green: true,
-    revertRatePercent: 3.75,
+    revertRatePercent: 4.15,
+    details: "Green rate for homes rated BER A1 to B3. 3.40% above 80% loan-to-value; 3.30% from 50% to 80%, 3.20% at 50% or less. APRC on a 30-year term.",
     audience: OWNER_OCCUPIER,
   },
-  // ── Avant Money ──
   {
-    id: "avant-full",
-    lender: "Avant Money",
-    name: "Full-term Fixed",
-    rateType: "fixed-full",
-    ratePercent: 3.4,
-    aprcPercent: 3.48,
+    id: "aib-green-2f",
+    lender: "AIB",
+    name: "2 Year Fixed",
+    rateType: "fixed-2",
+    ratePercent: 3.35,
+    aprcPercent: 4.11,
     maxLtv: 0.9,
-    cashback: "1% cashback",
-    cashbackPercent: 1,
+    green: true,
+    revertRatePercent: 4.15,
+    details: "Green rate for homes rated BER A1 to B3. 3.35% above 80% loan-to-value; 3.25% from 50% to 80%, 3.15% at 50% or less. APRC on a 30-year term.",
+    audience: OWNER_OCCUPIER,
+  },
+  // ── AIB (aib.ie rate table, read 17 Nov 2026; top LTV band shown) ──
+  {
+    id: "aib-1f",
+    lender: "AIB",
+    name: "1 Year Fixed",
+    rateType: "fixed-1",
+    ratePercent: 3.5,
+    aprcPercent: 4.19,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    details: "3.50% above 80% loan-to-value; 3.40% from 50% to 80%, 3.30% at 50% or less. Rolls to AIB's LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "aib-2f",
+    lender: "AIB",
+    name: "2 Year Fixed",
+    rateType: "fixed-2",
+    ratePercent: 3.55,
+    aprcPercent: 4.14,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    details: "3.55% above 80% loan-to-value; 3.45% from 50% to 80%, 3.35% at 50% or less. Rolls to AIB's LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "aib-3f",
+    lender: "AIB",
+    name: "3 Year Fixed",
+    rateType: "fixed-3",
+    ratePercent: 3.7,
+    aprcPercent: 4.14,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    details: "3.70% above 80% loan-to-value; 3.60% from 50% to 80%, 3.50% at 50% or less. Rolls to AIB's LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "aib-4f",
+    lender: "AIB",
+    name: "4 Year Fixed",
+    rateType: "fixed-4",
+    ratePercent: 3.75,
+    aprcPercent: 4.12,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    details: "3.75% above 80% loan-to-value; 3.65% from 50% to 80%, 3.55% at 50% or less. Rolls to AIB's LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "aib-5f",
+    lender: "AIB",
+    name: "5 Year Fixed",
+    rateType: "fixed-5",
+    ratePercent: 3.85,
+    aprcPercent: 4.13,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    details: "3.85% above 80% loan-to-value; 3.75% from 50% to 80%, 3.65% at 50% or less. Rolls to AIB's LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "aib-7f",
+    lender: "AIB",
+    name: "7 Year Fixed",
+    rateType: "fixed-7",
+    ratePercent: 4.05,
+    aprcPercent: 4.19,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    details: "4.05% above 80% loan-to-value; 3.95% from 50% to 80%, 3.85% at 50% or less. Rolls to AIB's LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "aib-10f",
+    lender: "AIB",
+    name: "10 Year Fixed",
+    rateType: "fixed-10",
+    ratePercent: 4.2,
+    aprcPercent: 4.27,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    details: "4.20% above 80% loan-to-value; 4.10% from 50% to 80%, 4.00% at 50% or less. Rolls to AIB's LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "aib-hvm-4f",
+    lender: "AIB",
+    name: "4 Year Fixed (High Value)",
+    rateType: "fixed-4",
+    ratePercent: 3.25,
+    aprcPercent: 3.97,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    minLoan: 250000,
+    details: "Higher Value rate for loans of €250,000 or more. 3.25% above 80% loan-to-value; 3.20% from 50% to 80%, 3.15% at 50% or less. Rolls to AIB's LTV variable rate (4.15% above 80% loan-to-value). APRC on a 30-year term.",
+    audience: OWNER_OCCUPIER,
+  },
+  // ── Haven (havenmortgages.ie, read 17 Nov 2026) ──
+  {
+    id: "haven-1f",
+    lender: "Haven (AIB Group)",
+    name: "1 Year Fixed",
+    rateType: "fixed-1",
+    ratePercent: 3.55,
+    aprcPercent: 4.2,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    details: "Same rate at every loan-to-value. Rolls to Haven's variable rate (4.15% above 80% loan-to-value). APRC on a €100,000 loan over 20 years.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "haven-2f",
+    lender: "Haven (AIB Group)",
+    name: "2 Year Fixed",
+    rateType: "fixed-2",
+    ratePercent: 3.6,
+    aprcPercent: 4.2,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    details: "Same rate at every loan-to-value. Rolls to Haven's variable rate (4.15% above 80% loan-to-value). APRC on a €100,000 loan over 20 years.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "haven-3f",
+    lender: "Haven (AIB Group)",
+    name: "3 Year Fixed",
+    rateType: "fixed-3",
+    ratePercent: 3.75,
+    aprcPercent: 4.2,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    details: "Same rate at every loan-to-value. Rolls to Haven's variable rate (4.15% above 80% loan-to-value). APRC on a €100,000 loan over 20 years.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "haven-5f",
+    lender: "Haven (AIB Group)",
+    name: "5 Year Fixed",
+    rateType: "fixed-5",
+    ratePercent: 3.9,
+    aprcPercent: 4.2,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    details: "Same rate at every loan-to-value. Rolls to Haven's variable rate (4.15% above 80% loan-to-value). APRC on a €100,000 loan over 20 years.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "haven-7f",
+    lender: "Haven (AIB Group)",
+    name: "7 Year Fixed",
+    rateType: "fixed-7",
+    ratePercent: 4.1,
+    aprcPercent: 4.3,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    details: "Same rate at every loan-to-value. Rolls to Haven's variable rate (4.15% above 80% loan-to-value). APRC on a €100,000 loan over 20 years.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "haven-10f",
+    lender: "Haven (AIB Group)",
+    name: "10 Year Fixed",
+    rateType: "fixed-10",
+    ratePercent: 4.25,
+    aprcPercent: 4.4,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    details: "Same rate at every loan-to-value. Rolls to Haven's variable rate (4.15% above 80% loan-to-value). APRC on a €100,000 loan over 20 years.",
+    audience: OWNER_OCCUPIER,
+  },
+  // ── Avant Money (correct as of 10 Nov 2026) ──
+  {
+    id: "avant-3f",
+    lender: "Avant Money",
+    name: "3 Year Fixed",
+    rateType: "fixed-3",
+    ratePercent: 3.7,
+    aprcPercent: 3.97,
+    maxLtv: 0.9,
+    cashback: "2% cashback",
+    revertRatePercent: 3.95,
+    cashbackPercent: 2,
+    details: "3.70% above 80% loan-to-value; 3.45% at 80% or less. Rolls to a follow-on variable rate of 3.95% (3.75% at 70% loan-to-value or less). 2% cashback on drawdowns in 2026.",
     audience: OWNER_OCCUPIER,
   },
   {
@@ -145,23 +345,27 @@ export const LENDER_PRODUCTS: LenderProduct[] = [
     lender: "Avant Money",
     name: "4 Year Fixed",
     rateType: "fixed-4",
-    ratePercent: 3.4,
-    aprcPercent: 3.7,
+    ratePercent: 3.7,
+    aprcPercent: 3.94,
     maxLtv: 0.9,
     cashback: "2% cashback",
-    revertRatePercent: 3.85,
+    revertRatePercent: 3.95,
     cashbackPercent: 2,
+    details: "3.70% above 80% loan-to-value; 3.40% at 80% or less. Rolls to a follow-on variable rate of 3.95% (3.75% at 70% loan-to-value or less). 2% cashback on drawdowns in 2026.",
     audience: OWNER_OCCUPIER,
   },
   {
-    id: "avant-3f",
+    id: "avant-5f",
     lender: "Avant Money",
-    name: "3 Year Fixed",
-    rateType: "fixed-3",
-    ratePercent: 3.6,
-    aprcPercent: 3.8,
+    name: "5 Year Fixed",
+    rateType: "fixed-5",
+    ratePercent: 3.7,
+    aprcPercent: 3.92,
     maxLtv: 0.9,
-    revertRatePercent: 3.85,
+    cashback: "2% cashback",
+    revertRatePercent: 3.95,
+    cashbackPercent: 2,
+    details: "3.70% above 80% loan-to-value; 3.45% at 80% or less. Rolls to a follow-on variable rate of 3.95% (3.75% at 70% loan-to-value or less). 2% cashback on drawdowns in 2026.",
     audience: OWNER_OCCUPIER,
   },
   {
@@ -169,10 +373,13 @@ export const LENDER_PRODUCTS: LenderProduct[] = [
     lender: "Avant Money",
     name: "7 Year Fixed",
     rateType: "fixed-7",
-    ratePercent: 3.45,
-    aprcPercent: 3.6,
-    maxLtv: 0.8,
-    revertRatePercent: 3.85,
+    ratePercent: 3.95,
+    aprcPercent: 4.05,
+    maxLtv: 0.9,
+    cashback: "2% cashback",
+    revertRatePercent: 3.95,
+    cashbackPercent: 2,
+    details: "3.95% above 80% loan-to-value; 3.80% at 80% or less. Rolls to a follow-on variable rate of 3.95% (3.75% at 70% loan-to-value or less). 2% cashback on drawdowns in 2026.",
     audience: OWNER_OCCUPIER,
   },
   {
@@ -180,41 +387,342 @@ export const LENDER_PRODUCTS: LenderProduct[] = [
     lender: "Avant Money",
     name: "10 Year Fixed",
     rateType: "fixed-10",
-    ratePercent: 3.5,
-    aprcPercent: 3.6,
-    maxLtv: 0.8,
-    revertRatePercent: 3.85,
+    ratePercent: 3.95,
+    aprcPercent: 4.05,
+    maxLtv: 0.9,
+    cashback: "2% cashback",
+    revertRatePercent: 3.95,
+    cashbackPercent: 2,
+    details: "3.95% above 80% loan-to-value; 3.80% at 80% or less. Rolls to a follow-on variable rate of 3.95% (3.75% at 70% loan-to-value or less). 2% cashback on drawdowns in 2026.",
     audience: OWNER_OCCUPIER,
   },
-  // ── Bank of Ireland ──
+  {
+    id: "avant-hvm-4f",
+    lender: "Avant Money",
+    name: "4 Year Fixed (High Value)",
+    rateType: "fixed-4",
+    ratePercent: 3.6,
+    aprcPercent: 3.9,
+    maxLtv: 0.9,
+    revertRatePercent: 3.95,
+    minLoan: 300000,
+    details: "High Value Mortgage for loans of €300,000 or more; no cashback. 3.60% above 80% loan-to-value; 3.30% from 60% to 80%, 3.20% at 60% or less. Rolls to a follow-on variable rate of 3.95% (3.75% at 70% loan-to-value or less).",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "avant-full",
+    lender: "Avant Money",
+    name: "Full-term Fixed",
+    rateType: "fixed-full",
+    ratePercent: 3.8,
+    aprcPercent: 3.88,
+    maxLtv: 0.9,
+    cashback: "1% cashback",
+    cashbackPercent: 1,
+    details: "The One Mortgage: fixed for the whole term. 3.80% above 80% loan-to-value; 3.40% at 80% or less (APRC 3.47% over 30 years). 1% cashback on drawdowns in 2026.",
+    audience: OWNER_OCCUPIER,
+  },
+  // ── Bank of Ireland (priced by BER; BER G shown) ──
   {
     id: "boi-2f",
     lender: "Bank of Ireland",
     name: "2 Year Fixed",
     rateType: "fixed-2",
-    ratePercent: 3.65,
-    aprcPercent: 4.0,
+    ratePercent: 4.1,
+    aprcPercent: 4.2,
     maxLtv: 0.9,
     cashback: "2% cashback",
     revertRatePercent: 4.15,
     cashbackPercent: 2,
+    details: "Priced by the home's BER: 4.10% is the BER G rate; BER A is 3.80% and BER-exempt homes pay 4.15%. Cashback Plus pays 2% at drawdown and 1% more after 5 years on qualifying fixed rates.",
     audience: OWNER_OCCUPIER,
   },
   {
-    id: "boi-4f",
+    id: "boi-5f",
     lender: "Bank of Ireland",
-    name: "4 Year Fixed",
+    name: "5 Year Fixed",
+    rateType: "fixed-5",
+    ratePercent: 4.2,
+    aprcPercent: 4.3,
+    maxLtv: 0.9,
+    cashback: "2% cashback",
+    revertRatePercent: 4.15,
+    cashbackPercent: 2,
+    details: "Priced by the home's BER: 4.20% is the BER G rate; BER A is 3.90% and BER-exempt homes pay 4.25%. Cashback Plus pays 2% at drawdown and 1% more after 5 years on qualifying fixed rates.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "boi-hvm-1f",
+    lender: "Bank of Ireland",
+    name: "1 Year Fixed (High Value)",
+    rateType: "fixed-1",
+    ratePercent: 3.6,
+    aprcPercent: 4.2,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    minLoan: 250000,
+    details: "Priced by the home's BER: 3.60% is the BER G rate; BER A is 3.30% and BER-exempt homes pay 3.65%. High Value rate for loans of €250,000 or more to buy, build or switch in a home you live in; no cashback. Rolls to the standard variable rate (4.15%) or another fixed rate.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "boi-3f",
+    lender: "Bank of Ireland",
+    name: "3 Year Fixed",
+    rateType: "fixed-3",
+    ratePercent: 4.2,
+    aprcPercent: 4.3,
+    maxLtv: 0.9,
+    cashback: "2% cashback",
+    revertRatePercent: 4.15,
+    cashbackPercent: 2,
+    details: "Priced by the home's BER: 4.20% is the BER G rate; BER A is 3.90% and BER-exempt homes pay 4.25%. Cashback Plus pays 2% at drawdown and 1% more after 5 years on qualifying fixed rates.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "boi-hvm-4f",
+    lender: "Bank of Ireland",
+    name: "4 Year Fixed (High Value)",
     rateType: "fixed-4",
-    ratePercent: 3.45,
+    ratePercent: 3.4,
     aprcPercent: 3.9,
     maxLtv: 0.9,
-    cashback: "2% cashback",
     revertRatePercent: 4.15,
-    cashbackPercent: 2,
+    minLoan: 250000,
+    details: "Priced by the home's BER: 3.40% is the BER G rate; BER A is 3.10% and BER-exempt homes pay 3.45%. High Value rate for loans of €250,000 or more to buy, build or switch in a home you live in; no cashback. Rolls to the standard variable rate (4.15%) or another fixed rate.",
     audience: OWNER_OCCUPIER,
   },
   {
-    id: "boi-var",
+    id: "boi-hvm-5f",
+    lender: "Bank of Ireland",
+    name: "5 Year Fixed (High Value)",
+    rateType: "fixed-5",
+    ratePercent: 3.7,
+    aprcPercent: 4.0,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    minLoan: 250000,
+    details: "Priced by the home's BER: 3.70% is the BER G rate; BER A is 3.40% and BER-exempt homes pay 3.75%. High Value rate for loans of €250,000 or more to buy, build or switch in a home you live in; no cashback. Rolls to the standard variable rate (4.15%) or another fixed rate.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "boi-hvm-7f",
+    lender: "Bank of Ireland",
+    name: "7 Year Fixed (High Value)",
+    rateType: "fixed-7",
+    ratePercent: 3.75,
+    aprcPercent: 4.0,
+    maxLtv: 0.9,
+    revertRatePercent: 4.15,
+    minLoan: 250000,
+    details: "Priced by the home's BER: 3.75% is the BER G rate; BER A is 3.45% and BER-exempt homes pay 3.80%. High Value rate for loans of €250,000 or more to buy, build or switch in a home you live in; no cashback. Rolls to the standard variable rate (4.15%) or another fixed rate.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "boi-10f",
+    lender: "Bank of Ireland",
+    name: "10 Year Fixed",
+    rateType: "fixed-10",
+    ratePercent: 4.5,
+    aprcPercent: 4.6,
+    maxLtv: 0.9,
+    cashback: "2% cashback",
+    revertRatePercent: 4.15,
+    cashbackPercent: 2,
+    details: "Priced by the home's BER: 4.50% is the BER G rate; BER A is 4.20% and BER-exempt homes pay 4.55%. Cashback Plus pays 2% at drawdown and 1% more after 5 years on qualifying fixed rates.",
+    audience: OWNER_OCCUPIER,
+  },
+  // ── PTSB (effective 22 Oct 2026) ──
+  {
+    id: "ptsb-3f",
+    lender: "PTSB",
+    name: "3 Year Fixed",
+    rateType: "fixed-3",
+    ratePercent: 4.25,
+    aprcPercent: 4.7,
+    maxLtv: 0.9,
+    cashback: "2% cashback",
+    revertRatePercent: 4.7,
+    cashbackPercent: 2,
+    details: "4.25% above 80% loan-to-value; 4.05% from 60% to 80%, 3.90% at 60% or less. Green rate for BER A or B homes: 4.05% above 80%. Rolls to PTSB's managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). 2% cashback at drawdown.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "ptsb-5f",
+    lender: "PTSB",
+    name: "5 Year Fixed",
+    rateType: "fixed-5",
+    ratePercent: 4.1,
+    aprcPercent: 4.55,
+    maxLtv: 0.9,
+    cashback: "2% cashback",
+    revertRatePercent: 4.7,
+    cashbackPercent: 2,
+    details: "4.10% above 80% loan-to-value; 3.90% from 60% to 80%, 3.75% at 60% or less. Green rate for BER A or B homes: 3.95% above 80%. Rolls to PTSB's managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). 2% cashback at drawdown.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "ptsb-2f",
+    lender: "PTSB",
+    name: "2 Year Fixed",
+    rateType: "fixed-2",
+    ratePercent: 4.4,
+    aprcPercent: 4.78,
+    maxLtv: 0.9,
+    cashback: "2% cashback",
+    revertRatePercent: 4.7,
+    cashbackPercent: 2,
+    details: "4.40% above 80% loan-to-value; 4.20% from 60% to 80%, 4.05% at 60% or less. Rolls to PTSB's managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). 2% cashback at drawdown.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "ptsb-4f",
+    lender: "PTSB",
+    name: "4 Year Fixed",
+    rateType: "fixed-4",
+    ratePercent: 3.7,
+    aprcPercent: 4.43,
+    maxLtv: 0.9,
+    revertRatePercent: 4.7,
+    details: "3.70% above 80% loan-to-value; 3.45% from 60% to 80%, 3.20% at 60% or less. Rolls to PTSB's managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). The 2% cashback offer excludes this rate.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "ptsb-7f",
+    lender: "PTSB",
+    name: "7 Year Fixed",
+    rateType: "fixed-7",
+    ratePercent: 3.95,
+    aprcPercent: 4.36,
+    maxLtv: 0.9,
+    cashback: "2% cashback",
+    revertRatePercent: 4.7,
+    cashbackPercent: 2,
+    details: "3.95% above 80% loan-to-value; 3.75% from 60% to 80%, 3.60% at 60% or less. Rolls to PTSB's managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). 2% cashback at drawdown.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "ptsb-green-3f",
+    lender: "PTSB",
+    name: "3 Year Fixed",
+    rateType: "fixed-3",
+    ratePercent: 4.05,
+    aprcPercent: 4.64,
+    maxLtv: 0.9,
+    green: true,
+    cashback: "2% cashback",
+    revertRatePercent: 4.7,
+    cashbackPercent: 2,
+    details: "Green rate for BER A or B homes. 4.05% above 80% loan-to-value; 3.85% from 60% to 80%, 3.70% at 60% or less. Rolls to PTSB's managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). 2% cashback at drawdown.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "ptsb-green-5f",
+    lender: "PTSB",
+    name: "5 Year Fixed",
+    rateType: "fixed-5",
+    ratePercent: 3.95,
+    aprcPercent: 4.47,
+    maxLtv: 0.9,
+    green: true,
+    cashback: "2% cashback",
+    revertRatePercent: 4.7,
+    cashbackPercent: 2,
+    details: "Green rate for BER A or B homes. 3.95% above 80% loan-to-value; 3.75% from 60% to 80%, 3.60% at 60% or less. Rolls to PTSB's managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less). 2% cashback at drawdown.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "ptsb-hvm-3f",
+    lender: "PTSB",
+    name: "3 Year Fixed (High Value)",
+    rateType: "fixed-3",
+    ratePercent: 4.05,
+    aprcPercent: 4.64,
+    maxLtv: 0.9,
+    revertRatePercent: 4.7,
+    minLoan: 250000,
+    details: "High Value rate for loans of €250,000 or more. PTSB's page does not say the 2% cashback applies to these rates, so none is counted. 4.05% above 80% loan-to-value; 3.80% from 60% to 80%, 3.70% at 60% or less. Rolls to PTSB's managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less).",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "ptsb-hvm-5f",
+    lender: "PTSB",
+    name: "5 Year Fixed (High Value)",
+    rateType: "fixed-5",
+    ratePercent: 3.95,
+    aprcPercent: 4.47,
+    maxLtv: 0.9,
+    revertRatePercent: 4.7,
+    minLoan: 250000,
+    details: "High Value rate for loans of €250,000 or more. PTSB's page does not say the 2% cashback applies to these rates, so none is counted. 3.95% above 80% loan-to-value; 3.70% from 60% to 80%, 3.60% at 60% or less. Rolls to PTSB's managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less).",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "ptsb-hvm-green-3f",
+    lender: "PTSB",
+    name: "3 Year Fixed (High Value)",
+    rateType: "fixed-3",
+    ratePercent: 3.95,
+    aprcPercent: 4.6,
+    maxLtv: 0.9,
+    green: true,
+    revertRatePercent: 4.7,
+    minLoan: 250000,
+    details: "Green rate for BER A or B homes. High Value rate for loans of €250,000 or more. PTSB's page does not say the 2% cashback applies to these rates, so none is counted. 3.95% above 80% loan-to-value; 3.75% from 60% to 80%, 3.55% at 60% or less. Rolls to PTSB's managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less).",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "ptsb-hvm-green-5f",
+    lender: "PTSB",
+    name: "5 Year Fixed (High Value)",
+    rateType: "fixed-5",
+    ratePercent: 3.85,
+    aprcPercent: 4.42,
+    maxLtv: 0.9,
+    green: true,
+    revertRatePercent: 4.7,
+    minLoan: 250000,
+    details: "Green rate for BER A or B homes. High Value rate for loans of €250,000 or more. PTSB's page does not say the 2% cashback applies to these rates, so none is counted. 3.85% above 80% loan-to-value; 3.65% from 60% to 80%, 3.50% at 60% or less. Rolls to PTSB's managed variable rate for your loan-to-value (4.70% above 80%, 4.50% from 60% to 80%, 4.40% at 60% or less).",
+    audience: OWNER_OCCUPIER,
+  },
+  // ── ICS Mortgages (icsmortgages.ie rates page, correct as at 1 Nov 2026) ──
+  {
+    id: "ics-3f",
+    lender: "ICS Mortgages",
+    name: "3 Year Fixed",
+    rateType: "fixed-3",
+    ratePercent: 5.95,
+    aprcPercent: 5.49,
+    maxLtv: 0.9,
+    revertRatePercent: 5.1,
+    details: "5.95% (APRC 5.49%) above 70% loan-to-value; 5.90% (APRC 5.48%) at 70% or less. Rolls to ICS's variable rate of 5.10%.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "ics-5f",
+    lender: "ICS Mortgages",
+    name: "5 Year Fixed",
+    rateType: "fixed-5",
+    ratePercent: 5.95,
+    aprcPercent: 5.61,
+    maxLtv: 0.9,
+    revertRatePercent: 5.1,
+    details: "5.95% (APRC 5.61%) above 70% loan-to-value; 5.90% (APRC 5.59%) at 70% or less. Rolls to ICS's variable rate of 5.10%.",
+    audience: OWNER_OCCUPIER,
+  },
+  // ── Variable ──
+  {
+    id: "ics-var",
+    lender: "ICS Mortgages",
+    name: "Variable",
+    rateType: "variable",
+    ratePercent: 5.1,
+    aprcPercent: 5.27,
+    maxLtv: 0.9,
+    details: "Same rate at every loan-to-value up to 90%.",
+    audience: OWNER_OCCUPIER,
+  },
+  {
+    id: "boi-svr",
     lender: "Bank of Ireland",
     name: "Standard Variable",
     rateType: "variable",
@@ -223,42 +731,15 @@ export const LENDER_PRODUCTS: LenderProduct[] = [
     maxLtv: 0.9,
     audience: OWNER_OCCUPIER,
   },
-  // ── PTSB ──
-  {
-    id: "ptsb-3f",
-    lender: "PTSB",
-    name: "3 Year Fixed",
-    rateType: "fixed-3",
-    ratePercent: 3.7,
-    aprcPercent: 4.1,
-    maxLtv: 0.9,
-    cashback: "2% cashback",
-    revertRatePercent: 4.7,
-    cashbackPercent: 2,
-    audience: OWNER_OCCUPIER,
-  },
-  {
-    id: "ptsb-5f",
-    lender: "PTSB",
-    name: "5 Year Fixed",
-    rateType: "fixed-5",
-    ratePercent: 3.6,
-    aprcPercent: 4.0,
-    maxLtv: 0.9,
-    cashback: "2% cashback",
-    revertRatePercent: 4.7,
-    cashbackPercent: 2,
-    audience: OWNER_OCCUPIER,
-  },
-  // ── AIB / Haven variable ──
   {
     id: "aib-var",
     lender: "AIB",
-    name: "Standard Variable",
+    name: "LTV Variable",
     rateType: "variable",
-    ratePercent: 3.75,
-    aprcPercent: 3.9,
+    ratePercent: 4.15,
+    aprcPercent: 4.24,
     maxLtv: 0.9,
+    details: "4.15% above 80% loan-to-value; 3.95% from 50% to 80%, 3.75% at 50% or less.",
     audience: OWNER_OCCUPIER,
   },
   {
@@ -266,54 +747,96 @@ export const LENDER_PRODUCTS: LenderProduct[] = [
     lender: "Haven (AIB Group)",
     name: "Variable",
     rateType: "variable",
-    ratePercent: 3.95,
-    aprcPercent: 4.1,
+    ratePercent: 4.15,
+    aprcPercent: 4.3,
     maxLtv: 0.9,
+    details: "4.15% above 80% loan-to-value; 3.95% from 50% to 80%, 3.75% at 50% or less.",
     audience: OWNER_OCCUPIER,
   },
-  // ── ICS ──
   {
-    id: "ics-3f",
-    lender: "ICS Mortgages",
-    name: "3 Year Fixed",
-    rateType: "fixed-3",
-    ratePercent: 3.95,
-    aprcPercent: 4.2,
-    maxLtv: 0.9,
-    revertRatePercent: 4.3,
-    audience: OWNER_OCCUPIER,
-  },
-  // ── Buy-to-let / investment ──
-  {
-    id: "ics-btl-5f",
-    lender: "ICS Mortgages",
-    name: "Buy-to-Let 5 Year Fixed",
-    rateType: "fixed-5",
-    ratePercent: 4.55,
-    aprcPercent: 4.8,
-    maxLtv: 0.7,
-    revertRatePercent: 5.0,
-    audience: ["investment"],
-  },
-  {
-    id: "avant-btl-var",
+    id: "avant-flex",
     lender: "Avant Money",
-    name: "Buy-to-Let Variable",
+    name: "Flex Mortgage (variable)",
     rateType: "variable",
-    ratePercent: 4.75,
-    aprcPercent: 4.9,
-    maxLtv: 0.7,
-    audience: ["investment"],
+    ratePercent: 4.33,
+    aprcPercent: 4.44,
+    maxLtv: 0.9,
+    details: "12-month Euribor plus a margin fixed for the life of the loan, reset on the 10th of each month. 4.33% above 80% loan-to-value; 4.13% (APRC 4.23%) at 80% or less. Rate for 10 November to 9 December 2026.",
+    audience: OWNER_OCCUPIER,
   },
+  // ── Buy-to-let ──
   {
     id: "boi-btl-2f",
     lender: "Bank of Ireland",
     name: "Buy-to-Let 2 Year Fixed",
     rateType: "fixed-2",
-    ratePercent: 4.65,
-    aprcPercent: 4.9,
+    ratePercent: 5.95,
+    aprcPercent: 6.3,
     maxLtv: 0.7,
-    revertRatePercent: 4.95,
+    cashback: "2% cashback",
+    revertRatePercent: 4.85,
+    cashbackPercent: 2,
+    details: "Priced by the home's BER: 5.95% is the BER G rate; BER A is 5.65% and BER-exempt homes pay 6.00%. Rolls to the buy-to-let variable rate of 4.85%. 2% cashback at drawdown on buy-to-let fixed rates.",
+    audience: ["investment"],
+  },
+  {
+    id: "boi-btl-5f",
+    lender: "Bank of Ireland",
+    name: "Buy-to-Let 5 Year Fixed",
+    rateType: "fixed-5",
+    ratePercent: 6.1,
+    aprcPercent: 6.5,
+    maxLtv: 0.7,
+    cashback: "2% cashback",
+    revertRatePercent: 4.85,
+    cashbackPercent: 2,
+    details: "Priced by the home's BER: 6.10% is the BER G rate; BER A is 5.80% and BER-exempt homes pay 6.15%. Rolls to the buy-to-let variable rate of 4.85%. 2% cashback at drawdown on buy-to-let fixed rates.",
+    audience: ["investment"],
+  },
+  {
+    id: "ptsb-btl-3f",
+    lender: "PTSB",
+    name: "Buy-to-Let 3 Year Fixed",
+    rateType: "fixed-3",
+    ratePercent: 5.65,
+    aprcPercent: 5.94,
+    maxLtv: 0.7,
+    revertRatePercent: 5.55,
+    details: "Up to 70% loan-to-value. Rolls to PTSB's buy-to-let managed variable rate for your loan-to-value at account opening (5.55% above 60%). Minimum loan €40,000.",
+    audience: ["investment"],
+  },
+  {
+    id: "ptsb-btl-5f",
+    lender: "PTSB",
+    name: "Buy-to-Let 5 Year Fixed",
+    rateType: "fixed-5",
+    ratePercent: 5.85,
+    aprcPercent: 6.06,
+    maxLtv: 0.7,
+    revertRatePercent: 5.55,
+    details: "Up to 70% loan-to-value. Rolls to PTSB's buy-to-let managed variable rate for your loan-to-value at account opening (5.55% above 60%). Minimum loan €40,000.",
+    audience: ["investment"],
+  },
+  {
+    id: "ptsb-btl-var",
+    lender: "PTSB",
+    name: "Buy-to-Let Variable",
+    rateType: "variable",
+    ratePercent: 5.55,
+    aprcPercent: 5.9,
+    maxLtv: 0.7,
+    details: "5.55% above 60% loan-to-value; 5.45% from 50% to 60%, 5.30% at 50% or less. Minimum loan €40,000.",
+    audience: ["investment"],
+  },
+  {
+    id: "ics-btl-var",
+    lender: "ICS Mortgages",
+    name: "Buy-to-Let Variable",
+    rateType: "variable",
+    ratePercent: 6.05,
+    aprcPercent: 6.42,
+    maxLtv: 0.7,
+    details: "Individual investors, capital and interest: 6.05% (APRC 6.42%) at 70% loan-to-value or less, 5.95% (APRC 6.31%) at 60% or less. Company investors: APRC 6.45% / 6.35%. Interest-only, Flexi and pension rates differ.",
     audience: ["investment"],
   },
 ];
@@ -352,7 +875,7 @@ function remainingBalance(
 
 /* Policy numbers live in the mortgage_settings DB row so a rule change is an
    admin edit, not a deploy. These defaults double as the fallback when the DB
-   is unreachable and as the seed values in db/schema.sql. */
+   is unreachable and as the seed values in scripts/db-seed.mjs. */
 export interface MortgagePolicy {
   ltiFirstTime: number;
   ltiTradingUp: number;
@@ -485,8 +1008,17 @@ export interface ComparisonResult {
   quotes: ProductQuote[];
   /** Rate types with at least one quote: drives the filter tabs. */
   availableRateTypes: RateType[];
+  /** English sentences, one per notice below. */
   warnings: string[];
+  /** The same warnings as data, for pages in another language to phrase. */
+  notices: MortgageNotice[];
 }
+
+export type MortgageNotice =
+  | { kind: "ltv"; ltv: number; maxLtvPercent: number; deposit: number }
+  | { kind: "lti"; loan: number; multiple: number; maxLoan: number }
+  | { kind: "term"; termYears: number; maxTerm: number; investment: boolean }
+  | { kind: "age"; termYears: number; maxAgeAtEnd: number; yearsLeft: number };
 
 const fmtEur = (n: number) =>
   new Intl.NumberFormat("en-IE", {
@@ -505,9 +1037,11 @@ export function compareProducts(
   const ltv = value > 0 ? loan / value : 0;
 
   const warnings: string[] = [];
+  const notices: MortgageNotice[] = [];
 
   const maxLtv = maxLtvFor(policy, input.productType);
   if (ltv > maxLtv + 1e-9) {
+    notices.push({ kind: "ltv", ltv, maxLtvPercent: Math.round(maxLtv * 100), deposit: value * (1 - maxLtv) });
     warnings.push(
       `Your loan is ${new Intl.NumberFormat("en-IE", {
         style: "percent",
@@ -522,6 +1056,7 @@ export function compareProducts(
 
   const ltiMultiple = ltiMultipleFor(policy, input.productType);
   if (ltiMultiple !== null && input.income > 0 && loan > ltiMultiple * input.income) {
+    notices.push({ kind: "lti", loan, multiple: ltiMultiple, maxLoan: ltiMultiple * input.income });
     warnings.push(
       `A ${fmtEur(loan)} loan is above the ${ltiMultiple}× loan-to-income limit for your income (max ${fmtEur(
         ltiMultiple * input.income,
@@ -531,6 +1066,7 @@ export function compareProducts(
 
   const maxTerm = maxTermFor(policy, input.productType);
   if (input.termYears > maxTerm) {
+    notices.push({ kind: "term", termYears: input.termYears, maxTerm, investment: input.productType === "investment" });
     warnings.push(
       `A ${input.termYears}-year term is longer than the ${maxTerm}-year maximum lenders offer on ${
         input.productType === "investment" ? "an investment" : "a residential"
@@ -539,6 +1075,12 @@ export function compareProducts(
   }
 
   if (input.age > 0 && input.age + input.termYears > policy.maxAgeAtEnd) {
+    notices.push({
+      kind: "age",
+      termYears: input.termYears,
+      maxAgeAtEnd: policy.maxAgeAtEnd,
+      yearsLeft: Math.max(5, policy.maxAgeAtEnd - input.age),
+    });
     warnings.push(
       `A ${input.termYears}-year term would run past age ${policy.maxAgeAtEnd}. Most lenders cap the term so the mortgage ends by ${policy.maxAgeAtEnd}, around ${Math.max(
         5,
@@ -548,7 +1090,8 @@ export function compareProducts(
   }
 
   // Products the buyer qualifies for: right audience, the rate's LTV band
-  // covers this loan, and green rates only for BER B3+ homes. If the loan
+  // covers this loan, the loan meets any minimum (High Value rates), and
+  // green rates only for BER B3+ homes. If the loan
   // already breaches the Central Bank LTV cap we still quote 90%-band
   // products so the buyer sees indicative repayments.
   const effectiveLtv = Math.min(ltv, maxLtv);
@@ -556,6 +1099,7 @@ export function compareProducts(
     (p) =>
       p.audience.includes(input.productType) &&
       effectiveLtv <= p.maxLtv + 1e-9 &&
+      loan >= (p.minLoan ?? 0) &&
       (!p.green || input.berB3Plus !== false),
   )
     .map((product) => quoteProduct(product, loan, input.termYears))
@@ -565,5 +1109,5 @@ export function compareProducts(
     quotes.some((q) => q.product.rateType === t),
   );
 
-  return { ltv, quotes, availableRateTypes, warnings };
+  return { ltv, quotes, availableRateTypes, warnings, notices };
 }

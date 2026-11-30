@@ -74,20 +74,22 @@ export function IrelandCatCalculator({ config }: { config: CatConfig }) {
   const [applySmallGift, setApplySmallGift] = useState(true);
   const [priorBenefits, setPriorBenefits] = useState(0);
   const [valuationMonth, setValuationMonth] = useState(6);
+  const [takenBeforeRise, setTakenBeforeRise] = useState(false);
 
-  const r = computeCat(
-    {
-      benefitType,
-      relationship,
-      marketValue,
-      deductibleLiabilities,
-      relief,
-      applySmallGiftExemption: applySmallGift,
-      priorBenefits,
-      valuationMonth,
-    },
-    config,
-  );
+  const input = {
+    benefitType,
+    relationship,
+    marketValue,
+    deductibleLiabilities,
+    relief,
+    applySmallGiftExemption: applySmallGift,
+    priorBenefits,
+    valuationMonth,
+    takenBeforeRise,
+  };
+  const r = computeCat(input, config);
+  // The same benefit under the other set of thresholds, for comparison.
+  const other = computeCat({ ...input, takenBeforeRise: !takenBeforeRise }, config);
 
   const isGift = benefitType === "gift";
 
@@ -126,6 +128,16 @@ export function IrelandCatCalculator({ config }: { config: CatConfig }) {
           {RELATIONSHIPS.map((rel) => (
             <option key={rel.value} value={rel.value}>{rel.label}</option>
           ))}
+        </SelectField>
+
+        <SelectField
+          label="When was it taken?"
+          value={takenBeforeRise ? "before" : "after"}
+          onChange={(v) => setTakenBeforeRise(v === "before")}
+          hint="The date of the gift, or for an inheritance usually the date of death. Earlier benefits had other thresholds and are not covered."
+        >
+          <option value="after">On or after 7 October 2026</option>
+          <option value="before">2 October 2024 to 6 October 2026</option>
         </SelectField>
 
         <CurrencyField
@@ -224,6 +236,13 @@ export function IrelandCatCalculator({ config }: { config: CatConfig }) {
             <Line label="Threshold remaining" value={money(r.thresholdRemaining)} muted />
             <Line label="Taxable excess" value={money(r.taxableExcess)} />
             <Line label={`CAT at ${r.ratePercent}%`} value={money(r.catDue)} strong />
+            {other.catDue !== r.catDue && (
+              <Line
+                label={`Tax under the thresholds ${takenBeforeRise ? "from" : "before"} 7 October 2026`}
+                value={money(other.catDue)}
+                muted
+              />
+            )}
           </dl>
           <p className="border-t border-line px-5 py-3 text-xs leading-5 text-muted sm:px-6">
             {r.paymentDue

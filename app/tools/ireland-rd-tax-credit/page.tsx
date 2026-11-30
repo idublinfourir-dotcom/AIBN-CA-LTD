@@ -15,11 +15,11 @@ export const metadata: Metadata = {
 const notes = [
   {
     title: "35% of qualifying spend",
-    body: "The credit is 35% of qualifying R&D expenditure, and the same spend still attracts the 12.5% trading deduction, so the combined benefit lands around 47.5%. This rate applies to accounting periods starting on or after 1 January 2026.",
+    body: "The credit is 35% of qualifying R&D expenditure, and the same spend still attracts the 12.5% trading deduction, so the combined benefit lands around 47.5%. The 35% and the €87,500 first-year amount apply to accounting periods with a tax return due on or after 23 September 2027 (in general, periods ending 31 December 2026 or later). Earlier periods get 30% and €75,000.",
   },
   {
     title: "Paid over three years",
-    body: "The first €87,500, or 50% of the credit if that is greater, is payable in year one, and the balance follows across years two and three. You elect either a cash refund or an offset against tax due; it is not netted against corporation tax first.",
+    body: "The first €87,500 (€105,000 for returns due from 23 September 2028, in the Finance Bill), or 50% of the credit if that is greater, is payable in year one, and the balance follows across years two and three. You elect either a cash refund or an offset against tax due; it is not netted against corporation tax first.",
   },
   {
     title: "Qualifying is the hard part",

@@ -48,6 +48,7 @@ interface ParsedProduct {
   revertRatePercent: number | null;
   cashbackPercent: number | null;
   cashbackFlat: number | null;
+  minLoan: number | null;
   details: string | null;
   audience: string[];
   active: boolean;
@@ -65,6 +66,7 @@ function parseProduct(formData: FormData): ParsedProduct | string {
   const revertRatePercent = optNum(formData.get("revert_rate_percent"));
   const cashbackPercent = optNum(formData.get("cashback_percent"));
   const cashbackFlat = optNum(formData.get("cashback_flat"));
+  const minLoan = optNum(formData.get("min_loan"));
   const details = String(formData.get("details") ?? "").trim();
   const audience = formData
     .getAll("audience")
@@ -95,6 +97,8 @@ function parseProduct(formData: FormData): ParsedProduct | string {
     return "Cashback % must be between 0 and 100 (or left empty).";
   if (cashbackFlat !== null && (!Number.isFinite(cashbackFlat) || cashbackFlat <= 0))
     return "Flat cashback must be a positive amount (or left empty).";
+  if (minLoan !== null && (!Number.isFinite(minLoan) || minLoan <= 0 || minLoan > 5_000_000))
+    return "Minimum loan looks wrong: expected up to €5,000,000, or leave it empty.";
   if (audience.length === 0) return "Pick at least one buyer type.";
 
   return {
@@ -109,6 +113,7 @@ function parseProduct(formData: FormData): ParsedProduct | string {
     revertRatePercent,
     cashbackPercent,
     cashbackFlat,
+    minLoan,
     details: details || null,
     audience,
     active: formData.get("active") === "on",
@@ -135,8 +140,8 @@ export async function saveProduct(
                 aprc_percent = $5, max_ltv = $6, green = $7, cashback = $8,
                 revert_rate_percent = $9, cashback_percent = $10,
                 cashback_flat = $11, details = $12,
-                audience = $13, active = $14, updated_at = now()
-          where id = $15`,
+                audience = $13, active = $14, min_loan = $15, updated_at = now()
+          where id = $16`,
         [
           parsed.lender,
           parsed.name,
@@ -152,6 +157,7 @@ export async function saveProduct(
           parsed.details,
           parsed.audience,
           parsed.active,
+          parsed.minLoan,
           id,
         ],
       );
@@ -160,8 +166,8 @@ export async function saveProduct(
         `insert into mortgage_products
            (lender, name, rate_type, rate_percent, aprc_percent, max_ltv,
             green, cashback, revert_rate_percent, cashback_percent,
-            cashback_flat, details, audience, active)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+            cashback_flat, details, audience, active, min_loan)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
         [
           parsed.lender,
           parsed.name,
@@ -177,6 +183,7 @@ export async function saveProduct(
           parsed.details,
           parsed.audience,
           parsed.active,
+          parsed.minLoan,
         ],
       );
     }
