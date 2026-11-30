@@ -81,6 +81,11 @@ Whenever anything else gets hidden rather than deleted, add a row here.
 - Display headings: `font-display`; body: default `font-sans`.
 - Preserve accessibility: skip link, semantic HTML, focus states.
 - SEO: use `metadata` exports on pages; site URL + defaults in `app/layout.tsx`.
+  The canonical comes from the root layout (`alternates: { canonical: "./" }`,
+  resolved per page against `metadataBase`), so don't set
+  `alternates.canonical` on a page unless it truly has a different canonical.
+  A page that sets its own `alternates` replaces the inherited one: keep the
+  `canonical: "./"` in it.
 - Minimize scope — match existing patterns; no refactor of unrelated files.
 - No new dependencies unless task clearly needs them.
 
@@ -158,7 +163,9 @@ Whenever anything else gets hidden rather than deleted, add a row here.
   the live domain's callback (`https://www.aibncharteredaccountants.ie/auth/callback`)
   and local (`http://localhost:3000/**`: note **http**). Production is the
   Vercel project `aibn-ca-ltd` on that domain; `ca-farm.vercel.app` no longer
-  exists. Consent screen is External: add test users or Publish.
+  exists, and `aibn-ca-ltd.vercel.app` 308-redirects to `www` (a `has: host`
+  rule in `next.config.ts`; Next anchors the host value, so preview URLs are
+  not redirected). Functions run in `dub1` (`vercel.json`), next to Supabase. Consent screen is External: add test users or Publish.
 - **Every `next` redirect parameter goes through `safeNextPath`**
   (`app/lib/safe-redirect.ts`, unit-tested): the login action, `/auth/callback`
   and `/auth/confirm`. Never hand-roll a "starts with `/` but not `//`" check:
@@ -217,10 +224,11 @@ Whenever anything else gets hidden rather than deleted, add a row here.
   REFERENCES, TRIGGER and MAINTAIN on all 14 tables (TRUNCATE ignores RLS),
   from the default privileges for tables `postgres` creates. `db/schema.sql`
   now ends by revoking all table privileges from the three roles and from
-  those defaults. The same revoke for production is in
-  `db/migrations/20261130c_revoke_public_table_grants.sql`, **not applied yet**
-  (owner's call, 30 Nov 2026). A new table needs only RLS enabled and its
-  `comment on table`, as above.
+  those defaults, and production has the same revoke
+  (`db/migrations/20261130c_revoke_public_table_grants.sql`, applied 30 Nov
+  2026; afterwards none of the three roles held any privilege on any `public`
+  table). A new table needs only RLS enabled and its `comment on table`, as
+  above.
   - **Codified 2026-11-30:** `db/schema.sql` now carries the revokes and
     `grant select on public.profiles to supabase_auth_admin`, which
     `custom_access_token_hook` needs (without it the hook swallows the error
