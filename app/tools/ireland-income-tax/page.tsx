@@ -5,6 +5,7 @@ import { CalculatorTabs } from "../../components/calculator-tabs";
 import { IrelandIncomeTaxCalculator } from "../../components/ireland-income-tax-calculator";
 import { getTaxRates } from "../../lib/tax-data";
 import { comparisonYears } from "../../lib/ireland-income-tax";
+import { CalculatorFrame } from "../../components/calculator-fields";
 
 const { current, prior } = comparisonYears();
 
@@ -50,9 +51,9 @@ export default async function IrelandIncomeTaxPage() {
       <Container className="py-16 sm:py-20">
         <CalculatorTabs current="/tools/ireland-income-tax" />
 
-        <div className="rounded-none border border-line bg-canvas p-6 sm:p-8 lg:p-10">
+        <CalculatorFrame>
           <IrelandIncomeTaxCalculator ratesByYear={ratesByYear} />
-        </div>
+        </CalculatorFrame>
 
         <div className="mt-12 grid gap-6 sm:grid-cols-3">
           {notes.map((note) => (

@@ -9,6 +9,7 @@ import { useState } from "react";
 import { IrelandCapitalAllowancesCalculator } from "./ireland-capital-allowances-calculator";
 import { WorkingCapitalCalculator } from "./working-capital-calculator";
 import type { CaConfig } from "../lib/ireland-capital-allowances";
+import { CalculatorFrame } from "./calculator-fields";
 
 type Mode = "tax" | "finance";
 
@@ -77,13 +78,13 @@ export function CapitalAllowancesTool({ config }: { config: CaConfig }) {
         })}
       </div>
 
-      <div className="rounded-none border border-line bg-canvas p-6 sm:p-8 lg:p-10">
+      <CalculatorFrame>
         {mode === "tax" ? (
           <IrelandCapitalAllowancesCalculator config={config} />
         ) : (
           <WorkingCapitalCalculator />
         )}
-      </div>
+      </CalculatorFrame>
 
       <div className="mt-12 grid gap-6 sm:grid-cols-3">
         {NOTES[mode].map((note) => (

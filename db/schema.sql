@@ -568,6 +568,25 @@ alter table public.mail_failures enable row level security;
 comment on table public.mail_failures is
   'Server-only log of emails the site failed to send (no addresses or bodies). RLS deny-all is intentional; pg owner access bypasses RLS.';
 
+-- ── Crypto price cache ─────────────────────────────────────────────────────
+-- Closing euro prices the crypto calculator fetched from Coinbase or Bitstamp
+-- (app/api/crypto-prices/route.ts). A past day's close never changes, so rows
+-- are never updated or expired. key is "BTC:2026-03-19". double precision,
+-- not numeric, because pg hands numeric back as a string.
+
+create table if not exists crypto_prices (
+  key        text primary key,
+  eur        double precision not null check (eur > 0),
+  source     text not null check (source in ('Coinbase', 'Bitstamp')),
+  fetched_at timestamptz not null default now()
+);
+
+-- Deny-all like every application table above.
+alter table public.crypto_prices enable row level security;
+
+comment on table public.crypto_prices is
+  'Server-only cache of daily crypto closing prices in euro, public market data. RLS deny-all is intentional; pg owner access bypasses RLS.';
+
 -- ── Table privileges for the API roles ──────────────────────────────────────
 -- The app never uses the Data API and connects as postgres, the owner of every
 -- table, so anon / authenticated / service_role need no table privileges at

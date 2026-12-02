@@ -41,6 +41,21 @@ export const CALCULATOR_TOOLS = [
     label: "CAT",
     desc: "Gift & inheritance tax: thresholds & reliefs",
   },
+  {
+    href: "/tools/ireland-rental-tax",
+    label: "Rental tax",
+    desc: "Rent-a-Room Relief vs rental income tax",
+  },
+  {
+    href: "/tools/ireland-crypto-tax",
+    label: "Crypto tax",
+    desc: "CGT on crypto sales, swaps and spending",
+  },
+  {
+    href: "/tools/ireland-stamp-duty",
+    label: "Stamp duty",
+    desc: "Stamp duty on buying a home or other property",
+  },
 ] as const;
 
 /* Tab body: uppercase label + two animated layers. A top/bottom rule that

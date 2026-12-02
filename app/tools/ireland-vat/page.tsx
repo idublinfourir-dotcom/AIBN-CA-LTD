@@ -5,6 +5,7 @@ import { CalculatorTabs } from "../../components/calculator-tabs";
 import { IrelandVatCalculator } from "../../components/ireland-vat-calculator";
 import { VAT_LAST_REVIEWED } from "../../lib/ireland-vat";
 import { getVatData } from "../../lib/vat-data";
+import { CalculatorFrame } from "../../components/calculator-fields";
 
 export const metadata: Metadata = {
   title: "Ireland VAT Calculator: Net VAT Payable or Receivable (VAT3)",
@@ -50,9 +51,9 @@ export default async function IrelandVatPage() {
       <Container className="py-16 sm:py-20">
         <CalculatorTabs current="/tools/ireland-vat" />
 
-        <div className="rounded-none border border-line bg-canvas p-6 sm:p-8 lg:p-10">
+        <CalculatorFrame>
           <IrelandVatCalculator config={config} />
-        </div>
+        </CalculatorFrame>
 
         <div className="mt-12 grid gap-6 sm:grid-cols-3">
           {notes.map((note) => (

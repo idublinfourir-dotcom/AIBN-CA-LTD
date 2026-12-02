@@ -5,6 +5,7 @@ import { CalculatorTabs } from "../../components/calculator-tabs";
 import { IrelandCgtCalculator } from "../../components/ireland-cgt-calculator";
 import { getCgtData } from "../../lib/cgt-data";
 import { CGT_LAST_REVIEWED } from "../../lib/ireland-cgt";
+import { CalculatorFrame } from "../../components/calculator-fields";
 
 export const metadata: Metadata = {
   title: "Ireland Capital Gains Tax Calculator: 31% CGT with Indexation Relief",
@@ -50,9 +51,9 @@ export default async function IrelandCgtPage() {
       <Container className="py-16 sm:py-20">
         <CalculatorTabs current="/tools/ireland-cgt" />
 
-        <div className="rounded-none border border-line bg-canvas p-6 sm:p-8 lg:p-10">
+        <CalculatorFrame>
           <IrelandCgtCalculator config={config} multipliers={multipliers} />
-        </div>
+        </CalculatorFrame>
 
         <div className="mt-12 grid gap-6 sm:grid-cols-3">
           {notes.map((note) => (

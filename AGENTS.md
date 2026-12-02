@@ -197,11 +197,11 @@ Whenever anything else gets hidden rather than deleted, add a row here.
   full navigation.
 - **Two data paths by design:** `lib/db.ts` (`pg`) for contact write, admin
   enquiries read, all role lookups; `supabase-js` for auth/session.
-- **RLS deny-all is intentional on 13 tables**: `enquiries`,
+- **RLS deny-all is intentional on 14 tables**: `enquiries`,
   `enquiry_messages`, `rate_audit`, `calculator_settings`, `cgt_settings`,
   `cgt_multipliers`, `mortgage_settings`, `mortgage_products`, `tax_rates`,
   `request_rate_limits`, `toolkit_resources`, `toolkit_requests`,
-  `mail_failures` all keep
+  `mail_failures`, `crypto_prices` all keep
   **RLS enabled with no policy**: the public Supabase API (anon/`authenticated`)
   is denied; the server reaches them via the `pg` owner connection, which
   **bypasses RLS**. The security advisor's
@@ -296,6 +296,51 @@ Whenever anything else gets hidden rather than deleted, add a row here.
   €300,000 for Avant) and are hidden below it. Editable in
   `/admin/mortgage-rates`; `db/schema.sql` seeds the November 2026 snapshot,
   generated from `LENDER_PRODUCTS`.
+
+### Rental, crypto and stamp duty calculators (from aibn-irish-fintax, 2 Dec 2026)
+
+- `/tools/ireland-rental-tax`, `/tools/ireland-crypto-tax` and
+  `/tools/ireland-stamp-duty`, in `CALCULATOR_TOOLS` (tabs and header menu)
+  and the sitemap. Stamp duty sits with the tax calculators, where fintax
+  moved it from its Personal Hub on 27 Nov 2026; it was never under
+  `/personal` here, so there is no redirect.
+- Engines are byte-copies of fintax `HEAD` with their tests:
+  `ireland-rental-tax.ts` (on the income tax engine and `tax_rates`),
+  `ireland-crypto-cgt.ts` (rate and exemption from `getCgtData`),
+  `ireland-stamp-duty.ts` (statute, no database), `crypto-prices.ts`,
+  `crypto-paste.ts`. The forms are fintax's with `useT` removed; their English
+  copy is in `app/lib/messages/{rental,crypto,stamp-duty}.ts` (fintax's `en`
+  block only, same keys) and `useFormat()` in `calculator-fields.tsx` gives
+  the en-IE formatters under fintax's names. Not ported: translations, the
+  Budget link, the Chartered Accountant note, guide links, home cards.
+- Crypto prices: `POST /api/crypto-prices` takes `{ items: [{ coin, date }] }`
+  and asks Coinbase Exchange, then Bitstamp (public, keyless). Past days are
+  cached for good in `crypto_prices` (`db/migrations/20261202_crypto_prices.sql`,
+  applied 2 Dec 2026) through `app/lib/crypto-price-cache.ts`; a missing table
+  or database fault is a miss, never an error (unit-tested with a fake query). Rate limited
+  120 per IP and 3,000 site-wide per 10 minutes with `failClosed`, since the
+  limiter is all that stands between the public and the exchanges. Only a
+  ticker and a date reach the server, never amounts.
+- **Every calculator sits in `CalculatorFrame`** (`calculator-fields.tsx`), a
+  fieldset disabled until React hydrates. Without it a value typed before
+  hydration stayed on screen but never reached state: the result ignored it
+  and the next edit wrote the old value back. A new calculator page uses it
+  too; `e2e/calculator-frame.spec.ts` lists the pages it checks.
+- **Differs from fintax on purpose (2 Dec 2026), keep on a resync:**
+  `crypto-prices.ts` ignores a Bitstamp day with no trades. Bitstamp still
+  sends a candle for it, repeating the last trade's price: ZEC/EUR showed
+  €206.38 from 19 March to October 2026 while Kraken traded it near €1,185,
+  and 53 of 82 Bitstamp-only coins had a no-trade day in the month checked.
+  Such a day now has no price and the page asks for one. Also three speed
+  budgets in the crypto tests were raised (paste 600ms, cached prices 600ms,
+  1,000 rows 1,000ms): fintax's limits failed whenever the full suite ran at
+  once on this 12-core machine. Checked against the real APIs the same day:
+  25 Coinbase prices (BTC, ETH, SOL, XRP, LTC on five dates) were identical to
+  fintax's code and within 0.07% of Kraken's daily close.
+- Tests never call the exchanges: unit tests inject a fake `fetch`; the e2e
+  server runs with `CRYPTO_PRICE_TEST_ORIGIN=http://127.0.0.1:3199`, the fake
+  in `e2e/fake-exchange.ts`, which prices only made-up `ZZ` tickers (the specs
+  delete their `ZZ%` rows). Leave that variable unset everywhere else.
 
 ### Signup confirmation (sent by this app, not by Supabase)
 
@@ -532,7 +577,9 @@ Whenever anything else gets hidden rather than deleted, add a row here.
   auth gating, login/signup/logout, role routing), `calculators.spec.ts` +
   `cgt.spec.ts` (public calculators + admin rate editors), `contact-wizard.spec.ts`
   (wizard steps, FAQ hints, validation), `admin-reply-email.spec.ts` (admin reply
-  plus its email copy). The config captures every outbound email in a local SMTP
+  plus its email copy), `rental.spec.ts`, `stamp-duty.spec.ts`,
+  `crypto.spec.ts` and `crypto-prices.spec.ts` (the three fintax calculators;
+  the last one also checks the price cache, bad requests and the 429). The config captures every outbound email in a local SMTP
   sink (`e2e/smtp-sink.mjs`), so no mail leaves the machine; run `npm run build`
   first. `site.spec.ts` and `admin-reply-email.spec.ts` create and delete their
   own `pw-*@example.com` users and enquiries. `contact-wizard.spec.ts` still

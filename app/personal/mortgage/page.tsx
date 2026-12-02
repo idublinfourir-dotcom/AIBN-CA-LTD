@@ -4,6 +4,7 @@ import { ContactCta } from "../../components/sections";
 import { PersonalTabs } from "../../components/personal-tabs";
 import { IrelandMortgageCalculator } from "../../components/ireland-mortgage-calculator";
 import { getMortgageData } from "../../lib/mortgage-data";
+import { CalculatorFrame } from "../../components/calculator-fields";
 
 export const metadata: Metadata = {
   title: "Ireland Mortgage Calculator: Compare Repayments by Lender",
@@ -49,13 +50,13 @@ export default async function IrelandMortgagePage() {
       <Container className="py-16 sm:py-20">
         <PersonalTabs current="/personal/mortgage" />
 
-        <div className="rounded-none border border-line bg-canvas p-6 sm:p-8 lg:p-10">
+        <CalculatorFrame>
           <IrelandMortgageCalculator
             products={products}
             policy={policy}
             ratesAsOf={ratesAsOf}
           />
-        </div>
+        </CalculatorFrame>
 
         <p className="mt-6 text-sm leading-6 text-muted">
           Budget 2027 raises Help to Buy for first-time buyers of a new home from €30,000 to
