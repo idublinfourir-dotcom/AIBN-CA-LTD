@@ -5,6 +5,7 @@ import { CalculatorTabs } from "../../components/calculator-tabs";
 import { IrelandCatCalculator } from "../../components/ireland-cat-calculator";
 import { CAT_LAST_REVIEWED } from "../../lib/ireland-cat";
 import { getCatData } from "../../lib/cat-data";
+import { CalculatorFrame } from "../../components/calculator-fields";
 
 export const metadata: Metadata = {
   title: "Ireland CAT Calculator: Gift & Inheritance Tax (Group A/B/C)",
@@ -50,9 +51,9 @@ export default async function IrelandCatPage() {
       <Container className="py-16 sm:py-20">
         <CalculatorTabs current="/tools/ireland-cat" />
 
-        <div className="rounded-none border border-line bg-canvas p-6 sm:p-8 lg:p-10">
+        <CalculatorFrame>
           <IrelandCatCalculator config={config} />
-        </div>
+        </CalculatorFrame>
 
         <div className="mt-12 grid gap-6 sm:grid-cols-3">
           {notes.map((note) => (

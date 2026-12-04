@@ -5,6 +5,7 @@ import { ContactCta } from "../../components/sections";
 import { PersonalTabs } from "../../components/personal-tabs";
 import { IrelandInvestmentPlanner } from "../../components/ireland-investment-planner";
 import { DATA_AS_OF, SOURCES } from "../../lib/ireland-investment";
+import { CalculatorFrame } from "../../components/calculator-fields";
 
 /* Personal investment: the options planner plus the tax explainer behind it.
  *
@@ -129,9 +130,9 @@ export default function PersonalInvestmentPage() {
       <Container className="py-16 sm:py-20">
         <PersonalTabs current="/personal/investment" />
 
-        <div className="rounded-none border border-line bg-canvas p-6 sm:p-8 lg:p-10">
+        <CalculatorFrame>
           <IrelandInvestmentPlanner />
-        </div>
+        </CalculatorFrame>
 
         <div className="mt-16 max-w-3xl border-t border-line pt-12">
           <h2 className="font-display text-3xl font-bold leading-tight tracking-[-0.02em] text-ink sm:text-4xl">

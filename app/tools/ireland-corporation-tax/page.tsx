@@ -5,6 +5,7 @@ import { CalculatorTabs } from "../../components/calculator-tabs";
 import { IrelandCorporationTaxCalculator } from "../../components/ireland-corporation-tax-calculator";
 import { CT_LAST_REVIEWED } from "../../lib/ireland-corporation-tax";
 import { getCorporationTaxData } from "../../lib/corporation-tax-data";
+import { CalculatorFrame } from "../../components/calculator-fields";
 
 export const metadata: Metadata = {
   title: "Ireland Corporation Tax Calculator: 12.5% Trading, 25% Passive",
@@ -50,9 +51,9 @@ export default async function IrelandCorporationTaxPage() {
       <Container className="py-16 sm:py-20">
         <CalculatorTabs current="/tools/ireland-corporation-tax" />
 
-        <div className="rounded-none border border-line bg-canvas p-6 sm:p-8 lg:p-10">
+        <CalculatorFrame>
           <IrelandCorporationTaxCalculator config={config} />
-        </div>
+        </CalculatorFrame>
 
         <div className="mt-12 grid gap-6 sm:grid-cols-3">
           {notes.map((note) => (

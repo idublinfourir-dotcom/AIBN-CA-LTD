@@ -7,6 +7,10 @@ interface PublicActionLimits {
   identity: string;
   ip: { max: number; windowSeconds: number };
   identityLimit: { max: number; windowSeconds: number };
+  /** Refuse when the counters cannot be read, instead of the default allow.
+      For callers where this limit is the only thing between the public and
+      an outside service (the crypto price route). */
+  failClosed?: boolean;
 }
 
 function hashIdentifier(value: string): string {
@@ -49,9 +53,10 @@ async function consume(
 
 /**
  * Apply both per-IP and per-identity limits. Identifiers are hashed before
- * storage. Errors reading or writing the counters fail open, to avoid turning a
- * transient metadata failure into a site-wide outage; the protected action still
- * performs its normal validation and database/auth checks. Table housekeeping
+ * storage. Errors reading or writing the counters fail open (unless
+ * `failClosed`), to avoid turning a transient metadata failure into a
+ * site-wide outage; the protected action still performs its normal
+ * validation and database/auth checks. Table housekeeping
  * sits outside that path on purpose, so it can never lift a limit.
  */
 export async function allowPublicAction({
@@ -59,6 +64,7 @@ export async function allowPublicAction({
   identity,
   ip,
   identityLimit,
+  failClosed = false,
 }: PublicActionLimits): Promise<boolean> {
   let allowed: boolean;
   try {
@@ -77,8 +83,8 @@ export async function allowPublicAction({
     );
     allowed = ipAllowed && identityAllowed;
   } catch (err) {
-    console.error(`[rate-limit:${action}] check failed open:`, err);
-    return true;
+    console.error(`[rate-limit:${action}] check failed ${failClosed ? "CLOSED" : "open"}:`, err);
+    return !failClosed;
   }
 
   /* Keep the fixed-window table bounded without requiring a scheduler. This

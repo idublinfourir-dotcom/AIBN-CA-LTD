@@ -5,6 +5,7 @@ import { CalculatorTabs } from "../../components/calculator-tabs";
 import { IrelandRdTaxCreditCalculator } from "../../components/ireland-rd-tax-credit-calculator";
 import { RD_LAST_REVIEWED } from "../../lib/ireland-rd-tax-credit";
 import { getRdData } from "../../lib/rd-data";
+import { CalculatorFrame } from "../../components/calculator-fields";
 
 export const metadata: Metadata = {
   title: "Ireland R&D Tax Credit Calculator: 35% Credit & 3-Year Instalments",
@@ -50,9 +51,9 @@ export default async function IrelandRdTaxCreditPage() {
       <Container className="py-16 sm:py-20">
         <CalculatorTabs current="/tools/ireland-rd-tax-credit" />
 
-        <div className="rounded-none border border-line bg-canvas p-6 sm:p-8 lg:p-10">
+        <CalculatorFrame>
           <IrelandRdTaxCreditCalculator config={config} />
-        </div>
+        </CalculatorFrame>
 
         <div className="mt-12 grid gap-6 sm:grid-cols-3">
           {notes.map((note) => (

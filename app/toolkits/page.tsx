@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Breadcrumbs, Container, PageHero } from "../components/ui";
 import { ContactCta } from "../components/sections";
 import { ToolkitBrowser } from "../components/toolkit-browser";
+import { CalculatorFrame } from "../components/calculator-fields";
 
 export const metadata: Metadata = {
   title: "Founders Hub: memos, templates, tax & VAT forms",
@@ -39,9 +40,9 @@ export default function FoundersHubPage() {
       />
 
       <Container className="py-16 sm:py-20">
-        <div className="rounded-none border border-line bg-canvas p-6 sm:p-8 lg:p-10">
+        <CalculatorFrame>
           <ToolkitBrowser />
-        </div>
+        </CalculatorFrame>
 
         <div className="mt-12 grid gap-6 sm:grid-cols-3">
           {notes.map((note) => (

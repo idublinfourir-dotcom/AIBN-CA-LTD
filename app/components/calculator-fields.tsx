@@ -5,7 +5,7 @@
    ireland-income-tax-calculator.tsx, no new design system, just one place
    the VAT and Corporation Tax calculators both draw from. */
 
-import { useId, useState } from "react";
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 
 /* ---------- buttons (match ui.tsx Button) ---------- */
 
@@ -252,6 +252,51 @@ export function LegendDot({ className }: { className: string }) {
       className={`mt-[3px] h-2.5 w-2.5 shrink-0 ${className}`}
     />
   );
+}
+
+/* ---------- the box every calculator sits in ---------- */
+
+const noSubscribe = () => () => {};
+
+/** The bordered calculator box. Until React has taken over the page, a native
+    disabled fieldset holds every control in it: a value typed before then
+    stays on screen but never reaches the form's state, so the result ignored
+    it and the next edit wrote the old value back (found 2 Dec 2026 on the
+    crypto, stamp duty and CGT calculators). */
+export function CalculatorFrame({ children }: { children: ReactNode }) {
+  const ready = useSyncExternalStore(noSubscribe, () => true, () => false);
+  return (
+    <fieldset disabled={!ready} className="min-w-0 rounded-none border border-line bg-canvas p-6 sm:p-8 lg:p-10">
+      {children}
+    </fieldset>
+  );
+}
+
+/* ---------- numbers ---------- */
+
+const nf = (o?: Intl.NumberFormatOptions) => new Intl.NumberFormat("en-IE", o);
+const FORMAT = (() => {
+  const money2 = nf({ style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money0 = nf({ style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+  const pct2 = nf({ style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pct1 = nf({ style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const pct = nf({ style: "percent", maximumFractionDigits: 4 });
+  const num = nf();
+  return {
+    money: (n: number) => money2.format(n),
+    eur0: (n: number) => money0.format(n),
+    pct2: (fraction: number) => pct2.format(fraction),
+    pct1: (fraction: number) => pct1.format(fraction),
+    num: (n: number) => num.format(n),
+    /** A rate given in percent points: 12.5 → "12.5%". */
+    rate: (points: number) => pct.format(points / 100),
+  };
+})();
+
+/** The en-IE formatters, under the names aibn-irish-fintax's useFormat()
+    gives them, so calculators ported from there keep their calls. */
+export function useFormat() {
+  return FORMAT;
 }
 
 /* ---------- compliance chrome (mandatory on a regulated CA-firm site) ---------- */
